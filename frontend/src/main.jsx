@@ -33,6 +33,7 @@ import './modern-font.css';
 import './velktrade-theme.css';
 import './activity-center-position-hotfix.css';
 import './item-hover-price-stability.css';
+import './offline-trade-modern.css';
 import './trade-click-hotfix.js';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
