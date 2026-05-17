@@ -49,6 +49,7 @@ export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
   const [confirmed, setConfirmed] = useState(false);
   const [localActivity, setLocalActivity] = useState([]);
   const [offerItems, setOfferItems] = useState([]);
+  const [draftSavedAt, setDraftSavedAt] = useState('');
   const activeRoomId = room?.roomId || room?.id || '';
   const activeRoomUrl = useMemo(() => roomUrl(activeRoomId), [activeRoomId]);
   const participants = Array.isArray(room?.players) ? room.players : Array.isArray(room?.users) ? room.users : [];
@@ -65,12 +66,15 @@ export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
       if (typeof saved.offerLocked === 'boolean') setOfferLocked(saved.offerLocked);
       if (typeof saved.accepted === 'boolean') setAccepted(saved.accepted);
       if (typeof saved.confirmed === 'boolean') setConfirmed(saved.confirmed);
+      if (typeof saved.savedAt === 'string') setDraftSavedAt(saved.savedAt);
     } catch {}
   }, [activeRoomId]);
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(draftKey(activeRoomId), JSON.stringify({ draftIc, offerItems, offerLocked, accepted, confirmed }));
+      const savedAt = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      window.localStorage.setItem(draftKey(activeRoomId), JSON.stringify({ draftIc, offerItems, offerLocked, accepted, confirmed, savedAt }));
+      setDraftSavedAt(savedAt);
     } catch {}
   }, [activeRoomId, draftIc, offerItems, offerLocked, accepted, confirmed]);
 
@@ -104,7 +108,7 @@ export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
   async function copySummary() {
     if (!activeRoomId) return;
     const itemLines = offerItems.length ? offerItems.map(item => `- ${item.title}`).join('\n') : '- No local items added yet';
-    const summary = `VelkTrade Room ${activeRoomId}\n${activeRoomUrl}\n\nYour IC draft: ${formatIc(draftIc)}\nYour items (${offerItems.length}):\n${itemLines}\nTrade state: ${tradeState}\nParticipants: ${participants.length || 1}/2\n\nUse this room to review items, IC, offer locks, and in-game confirmation.`;
+    const summary = `VelkTrade Room ${activeRoomId}\n${activeRoomUrl}\n\nYour IC draft: ${formatIc(draftIc)}\nYour items (${offerItems.length}):\n${itemLines}\nTrade state: ${tradeState}\nParticipants: ${participants.length || 1}/2\nDraft saved: ${draftSavedAt || 'not yet'}\n\nUse this room to review items, IC, offer locks, and in-game confirmation.`;
     try {
       await navigator.clipboard.writeText(summary);
       setSummaryCopied(true);
@@ -129,6 +133,7 @@ export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
     setOfferLocked(false);
     setAccepted(false);
     setConfirmed(false);
+    setDraftSavedAt('');
     try { window.localStorage.removeItem(draftKey(activeRoomId)); } catch {}
     addLocalActivity('Draft reset locally.');
   }
@@ -161,6 +166,7 @@ export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
             ? 'Share this room link, build offers, review both sides, then confirm the trade in-game.'
             : 'Start a live trade room for real-time item offers, IC negotiation, and confirmation tracking.'}
         </p>
+        {draftSavedAt && <p className="vt-room-saved-note">Draft saved locally at {draftSavedAt}</p>}
       </div>
 
       <div className="vt-room-status-grid">
