@@ -5,64 +5,6 @@ body:has(.vt-live-trade-board) .inventory-card-section:has(h2)::before {
   display: none !important;
 }
 
-body:has(.vt-live-trade-board) .app-shell > .grid.two:has(.inventory-card-section) {
-  display: grid;
-  grid-template-columns: minmax(280px, 1fr) minmax(280px, 1fr);
-  gap: 16px;
-  align-items: start;
-}
-
-body:has(.vt-live-trade-board) .app-shell > .grid.two:has(.inventory-card-section) .inventory-card-section {
-  min-height: 420px;
-  max-height: 58vh;
-  overflow: auto;
-}
-
-body:has(.vt-live-trade-board) .app-shell > .grid.two:has(.inventory-card-section) .inventory-card-section:nth-child(1) {
-  grid-column: 1;
-  grid-row: 1;
-}
-
-body:has(.vt-live-trade-board) .app-shell > .grid.two:has(.inventory-card-section) .inventory-card-section:nth-child(2) {
-  grid-column: 1;
-  grid-row: 2;
-}
-
-body:has(.vt-live-trade-board) .vt-live-trade-board {
-  display: grid;
-  grid-template-columns: minmax(280px, 1fr) minmax(280px, 1fr);
-  gap: 16px;
-  align-items: start;
-}
-
-body:has(.vt-live-trade-board) .vt-live-trade-board > .trade-actions,
-body:has(.vt-live-trade-board) .vt-live-trade-board > .vt-live-trade-summary-grid,
-body:has(.vt-live-trade-board) .vt-live-trade-board > .ic-input-panel {
-  grid-column: 1 / -1;
-}
-
-body:has(.vt-live-trade-board) .vt-live-trade-board > .grid.two {
-  display: contents;
-}
-
-body:has(.vt-live-trade-board) .vt-live-trade-board > .grid.two .vt-live-offer-zone:nth-child(1) {
-  grid-column: 2;
-  grid-row: 4;
-  min-height: 420px;
-}
-
-body:has(.vt-live-trade-board) .vt-live-trade-board > .grid.two .vt-live-offer-zone:nth-child(2) {
-  grid-column: 2;
-  grid-row: 5;
-  min-height: 420px;
-}
-
-body:has(.vt-live-trade-board) .vt-live-offer-zone .trade-zone {
-  min-height: 310px;
-  max-height: 48vh;
-  overflow: auto;
-}
-
 body:has(.vt-live-trade-board) .inventory-card-section .inventory-title-row::after {
   content: 'Click an item to add it to your offer';
   display: inline-flex;
@@ -97,11 +39,18 @@ body:has(.vt-live-trade-board) .vt-unified-item-card[data-vt-trade-add-card="tru
 }
 
 @media (min-width: 980px) {
+  body:has(.vt-live-trade-board) {
+    overflow: hidden;
+  }
+
   body:has(.vt-live-trade-board) .app-shell:has(.vt-live-trade-board) {
+    min-height: 100vh;
     display: grid;
-    grid-template-columns: minmax(320px, 0.95fr) minmax(360px, 1.05fr);
-    gap: 16px;
-    align-items: start;
+    grid-template-columns: repeat(2, minmax(340px, 1fr));
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    gap: 14px;
+    align-items: stretch;
+    padding-bottom: 14px;
   }
 
   body:has(.vt-live-trade-board) .app-shell:has(.vt-live-trade-board) > .topbar,
@@ -110,18 +59,82 @@ body:has(.vt-live-trade-board) .vt-unified-item-card[data-vt-trade-add-card="tru
     grid-column: 1 / -1;
   }
 
-  body:has(.vt-live-trade-board) .app-shell:has(.vt-live-trade-board) > .grid.two:has(.inventory-card-section) {
-    grid-column: 1;
-  }
-
+  body:has(.vt-live-trade-board) .app-shell:has(.vt-live-trade-board) > .grid.two:has(.inventory-card-section),
   body:has(.vt-live-trade-board) .app-shell:has(.vt-live-trade-board) > .vt-live-trade-board,
   body:has(.vt-live-trade-board) .app-shell:has(.vt-live-trade-board) > .trade-board {
+    display: contents;
+  }
+
+  body:has(.vt-live-trade-board) .vt-live-trade-board > .trade-actions,
+  body:has(.vt-live-trade-board) .vt-live-trade-board > .vt-live-trade-summary-grid,
+  body:has(.vt-live-trade-board) .vt-live-trade-board > .ic-input-panel {
+    grid-column: 1 / -1;
+  }
+
+  body:has(.vt-live-trade-board) .vt-live-trade-board > .trade-actions {
+    grid-row: 2;
+  }
+
+  body:has(.vt-live-trade-board) .vt-live-trade-board > .vt-live-trade-summary-grid,
+  body:has(.vt-live-trade-board) .vt-live-trade-board > .ic-input-panel {
+    grid-row: auto;
+  }
+
+  body:has(.vt-live-trade-board) .app-shell > .grid.two:has(.inventory-card-section) .inventory-card-section:nth-child(1) {
+    grid-column: 1;
+    grid-row: 3;
+  }
+
+  body:has(.vt-live-trade-board) .vt-live-trade-board > .grid.two {
+    display: contents;
+  }
+
+  body:has(.vt-live-trade-board) .vt-live-trade-board > .grid.two .vt-live-offer-zone:nth-child(1) {
     grid-column: 2;
+    grid-row: 3;
+  }
+
+  body:has(.vt-live-trade-board) .app-shell > .grid.two:has(.inventory-card-section) .inventory-card-section:nth-child(2) {
+    grid-column: 1;
+    grid-row: 4;
+  }
+
+  body:has(.vt-live-trade-board) .vt-live-trade-board > .grid.two .vt-live-offer-zone:nth-child(2) {
+    grid-column: 2;
+    grid-row: 4;
+  }
+
+  body:has(.vt-live-trade-board) .inventory-card-section,
+  body:has(.vt-live-trade-board) .vt-live-offer-zone {
+    min-height: 0 !important;
+    height: clamp(300px, calc((100vh - 250px) / 2), 46vh);
+    overflow: hidden;
+  }
+
+  body:has(.vt-live-trade-board) .inventory-card-section {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  body:has(.vt-live-trade-board) .inventory-card-section .inventory-mosaic-grid,
+  body:has(.vt-live-trade-board) .vt-live-offer-zone .trade-zone {
+    min-height: 0 !important;
+    max-height: none !important;
+    height: 100%;
+    overflow: auto;
+  }
+
+  body:has(.vt-live-trade-board) .vt-live-offer-zone {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
   }
 
   body:has(.vt-live-trade-board) .app-shell:has(.vt-live-trade-board) > .trade-chat,
   body:has(.vt-live-trade-board) .app-shell:has(.vt-live-trade-board) > .card:has(.trade-message-box) {
     grid-column: 1 / -1;
+    grid-row: auto;
+    max-height: 30vh;
+    overflow: auto;
   }
 }
 
