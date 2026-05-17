@@ -25,6 +25,16 @@ function activityText(entry) {
   return entry.message || entry.text || entry.label || entry.type || 'Room activity updated.';
 }
 
+function parseIc(value) {
+  const number = Number(String(value || '').replace(/[^\d.]/g, ''));
+  return Number.isFinite(number) ? number : 0;
+}
+
+function formatIc(value) {
+  const number = parseIc(value);
+  return number > 0 ? `${Math.round(number).toLocaleString()} IC` : '0 IC';
+}
+
 export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
   const [joinId, setJoinId] = useState('');
   const [copied, setCopied] = useState(false);
@@ -34,6 +44,7 @@ export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
   const activeRoomUrl = useMemo(() => roomUrl(activeRoomId), [activeRoomId]);
   const participants = Array.isArray(room?.players) ? room.players : Array.isArray(room?.users) ? room.users : [];
   const activity = Array.isArray(room?.activity) ? room.activity : Array.isArray(room?.events) ? room.events : [];
+  const draftIcValue = parseIc(draftIc);
 
   async function copyRoom() {
     if (!activeRoomUrl) return;
@@ -111,7 +122,7 @@ export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
 
       <div className="vt-room-offer-board">
         <article className="vt-room-offer-side">
-          <header><strong>Your Offer</strong><span>Draft</span></header>
+          <header><strong>Your Offer</strong><span>{draftIcValue > 0 ? 'Has IC' : 'Draft'}</span></header>
           <label className="vt-room-ic-input"><span>IC Amount</span><input value={draftIc} onChange={event => setDraftIc(event.target.value)} placeholder="0 IC" inputMode="numeric" /></label>
           <div className="vt-room-offer-empty">Add items from inventory or include IC.</div>
         </article>
@@ -120,6 +131,12 @@ export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
           <div className="vt-room-ic-preview"><span>IC Amount</span><strong>Pending</strong></div>
           <div className="vt-room-offer-empty">Their items and IC will appear here.</div>
         </article>
+      </div>
+
+      <div className="vt-room-value-summary">
+        <span><strong>{formatIc(draftIc)}</strong><em>Your visible IC draft</em></span>
+        <span><strong>Pending</strong><em>Their visible IC draft</em></span>
+        <span><strong>{draftIcValue > 0 ? 'Ready to review' : 'Empty offer'}</strong><em>Offer warning</em></span>
       </div>
 
       <div className="vt-room-checklist">
