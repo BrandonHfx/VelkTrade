@@ -10,6 +10,7 @@ function roomUrl(roomId) {
 export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
   const [joinId, setJoinId] = useState('');
   const [copied, setCopied] = useState(false);
+  const [summaryCopied, setSummaryCopied] = useState(false);
   const activeRoomId = room?.roomId || room?.id || '';
   const activeRoomUrl = useMemo(() => roomUrl(activeRoomId), [activeRoomId]);
 
@@ -21,6 +22,18 @@ export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
       window.setTimeout(() => setCopied(false), 1400);
     } catch {
       window.prompt('Copy room link:', activeRoomUrl);
+    }
+  }
+
+  async function copySummary() {
+    if (!activeRoomId) return;
+    const summary = `VelkTrade Room ${activeRoomId}\n${activeRoomUrl}\n\nJoin this live trade room to review items, IC, offer locks, and in-game confirmation.`;
+    try {
+      await navigator.clipboard.writeText(summary);
+      setSummaryCopied(true);
+      window.setTimeout(() => setSummaryCopied(false), 1400);
+    } catch {
+      window.prompt('Copy room summary:', summary);
     }
   }
 
@@ -56,7 +69,10 @@ export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
             <span>Shareable room link</span>
             <code>{activeRoomUrl}</code>
           </div>
-          <button type="button" className="ghost" onClick={copyRoom}>{copied ? 'Copied' : 'Copy Link'}</button>
+          <div className="vt-room-share-actions">
+            <button type="button" className="ghost" onClick={copyRoom}>{copied ? 'Copied' : 'Copy Link'}</button>
+            <button type="button" className="ghost" onClick={copySummary}>{summaryCopied ? 'Copied' : 'Copy Summary'}</button>
+          </div>
         </div>
       )}
 
