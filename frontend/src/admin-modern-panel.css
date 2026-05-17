@@ -1,0 +1,275 @@
+.admin-modern-shell {
+  display: grid;
+  gap: 16px;
+}
+
+.admin-modern-hero,
+.admin-modern-card {
+  border: 1px solid rgba(151, 126, 255, 0.22);
+  background: radial-gradient(circle at top left, rgba(0, 250, 154, 0.12), transparent 34%), radial-gradient(circle at bottom right, rgba(141, 99, 255, 0.14), transparent 36%), rgba(17, 14, 27, 0.88);
+  border-radius: var(--vt-radius-lg, 22px);
+  box-shadow: var(--vt-shadow-card, 0 18px 60px rgba(0,0,0,.36));
+}
+
+.admin-modern-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 20px;
+}
+
+.admin-modern-hero h1,
+.admin-modern-heading h2,
+.admin-modern-card h3 {
+  margin: 0;
+  letter-spacing: -0.04em;
+}
+
+.admin-modern-card {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+}
+
+.admin-modern-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid rgba(151, 126, 255, 0.18);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.admin-modern-tabs button {
+  min-height: 38px;
+  padding: 9px 13px;
+  border-radius: 13px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--vt-muted, #aca3c4);
+  text-transform: capitalize;
+  font-weight: 900;
+  box-shadow: none;
+}
+
+.admin-modern-tabs button.active,
+.admin-modern-tabs button:hover {
+  border-color: rgba(0, 250, 154, 0.24);
+  background: rgba(0, 250, 154, 0.09);
+  color: var(--vt-accent-2, #00fa9a);
+}
+
+.admin-modern-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.admin-modern-stat {
+  display: grid;
+  gap: 4px;
+  padding: 14px;
+  border-radius: 17px;
+  border: 1px solid rgba(151, 126, 255, 0.2);
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.admin-modern-stat strong {
+  color: var(--vt-text, #f5f1ff);
+  font-size: 1.2rem;
+}
+
+.admin-modern-stat em {
+  color: var(--vt-muted, #aca3c4);
+  font-size: 0.78rem;
+  font-style: normal;
+  font-weight: 850;
+}
+
+.admin-modern-toolbar,
+.admin-modern-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.admin-modern-toolbar input,
+.admin-modern-toolbar select {
+  min-height: 42px;
+  border-radius: 14px;
+  border: 1px solid rgba(151, 126, 255, 0.24);
+  background: rgba(5, 6, 12, 0.62);
+  color: var(--vt-text, #f5f1ff);
+  padding: 10px 12px;
+}
+
+.admin-modern-toolbar input {
+  flex: 1 1 280px;
+}
+
+.admin-modern-list {
+  display: grid;
+  gap: 10px;
+}
+
+.admin-modern-list.two-col {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.admin-modern-user,
+.admin-modern-room,
+.admin-modern-trade,
+.admin-modern-list article {
+  border: 1px solid rgba(151, 126, 255, 0.18);
+  background: rgba(255, 255, 255, 0.035);
+  border-radius: 18px;
+  padding: 14px;
+}
+
+.admin-modern-user {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.admin-modern-user h3,
+.admin-modern-room h3,
+.admin-modern-list article strong {
+  margin: 6px 0 4px;
+  color: var(--vt-text, #f5f1ff);
+}
+
+.admin-modern-user p,
+.admin-modern-room p,
+.admin-modern-trade p,
+.admin-modern-list article p {
+  margin: 0;
+  color: var(--vt-muted, #aca3c4);
+}
+
+.admin-modern-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.admin-modern-actions button,
+.admin-modern-room button {
+  min-height: 36px;
+  border-radius: 12px;
+  font-weight: 900;
+}
+
+.admin-modern-badge {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 5px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(151, 126, 255, 0.22);
+  background: rgba(151, 126, 255, 0.08);
+  color: var(--vt-muted, #aca3c4);
+  font-size: 0.75rem;
+  font-weight: 950;
+}
+
+.admin-modern-badge.developer {
+  border-color: rgba(255, 209, 102, 0.28);
+  background: rgba(255, 209, 102, 0.1);
+  color: var(--vt-gold, #ffd166);
+}
+
+.admin-modern-badge.admin {
+  border-color: rgba(141, 99, 255, 0.32);
+  background: rgba(141, 99, 255, 0.12);
+  color: #cbbdff;
+}
+
+.admin-modern-badge.verified {
+  border-color: rgba(0, 250, 154, 0.24);
+  background: rgba(0, 250, 154, 0.08);
+  color: var(--vt-accent-2, #00fa9a);
+}
+
+.admin-modern-trade-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--vt-text, #f5f1ff);
+  box-shadow: none;
+  text-align: left;
+}
+
+.admin-modern-trade-head span:first-child {
+  display: grid;
+  gap: 4px;
+}
+
+.admin-modern-trade-head em {
+  color: var(--vt-muted, #aca3c4);
+  font-style: normal;
+  font-size: 0.85rem;
+}
+
+.admin-modern-trade-body {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(151, 126, 255, 0.18);
+}
+
+.admin-modern-trade-body > div,
+.admin-modern-trade-body details {
+  border: 1px solid rgba(151, 126, 255, 0.16);
+  border-radius: 14px;
+  padding: 12px;
+  background: rgba(5, 6, 12, 0.28);
+}
+
+.admin-modern-chat,
+.admin-modern-trade-body details {
+  grid-column: 1 / -1;
+}
+
+.admin-modern-trade-body pre {
+  max-height: 320px;
+  overflow: auto;
+  white-space: pre-wrap;
+  color: var(--vt-muted, #aca3c4);
+}
+
+@media (max-width: 760px) {
+  .admin-modern-hero,
+  .admin-modern-user,
+  .admin-modern-toolbar,
+  .admin-modern-heading {
+    display: grid;
+  }
+
+  .admin-modern-actions {
+    justify-content: stretch;
+  }
+
+  .admin-modern-actions button,
+  .admin-modern-room button {
+    width: 100%;
+  }
+
+  .admin-modern-list.two-col,
+  .admin-modern-trade-body {
+    grid-template-columns: 1fr;
+  }
+}
