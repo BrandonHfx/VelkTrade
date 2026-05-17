@@ -4,6 +4,7 @@ import { api } from '../api';
 
 const DEV_NAMES = new Set(['salt', 'velkon']);
 const FEED_KEY = 'velktrade:activity-center-feed:v1';
+const READ_KEY = 'velktrade:activity-center-read:v1';
 const rootStyle = { position: 'fixed', top: 74, right: 18, left: 'auto', bottom: 'auto', zIndex: 2147483000, width: 48, height: 48, pointerEvents: 'none', transform: 'none' };
 const panelStyle = { position: 'absolute', top: 60, right: 0, left: 'auto', bottom: 'auto', transform: 'none' };
 
@@ -17,9 +18,15 @@ function normalizeUser(user, live) { const username = user?.username || user?.na
 function statusLabel(status) { return status === 'trade' ? 'In trade room' : status === 'bazaar' ? 'Viewing Bazaar' : status === 'away' ? 'Away' : status === 'offline' ? 'Offline' : 'Online'; }
 async function firstOk(paths) { let err; for (const path of paths) { try { return await api(path); } catch (error) { err = error; } } throw err; }
 function notificationId(item) { return item?.id || item?.notificationId || `${item?.type || 'notice'}-${item?.createdAt || item?.created_at || Math.random()}`; }
-function readFeed() { try { const feed = JSON.parse(window.localStorage.getItem(FEED_KEY) || '[]'); return Array.isArray(feed) ? feed : []; } catch { return []; } }
-function writeFeed(feed) { try { window.localStorage.setItem(FEED_KEY, JSON.stringify(feed.slice(0, 160))); } catch {} }
-function normalizeNotice(item) { const id = notificationId(item); return { ...item, id, title: item?.title || 'Notification', message: item?.message || item?.body || '', type: item?.type || item?.kind || 'notice', createdAt: item?.createdAt || item?.created_at || new Date().toISOString(), read: Boolean(item?.read || item?.seen || item?.isRead) }; }
+function readJson(key, fallback) { try { return JSON.parse(window.localStorage.getItem(key) || ''); } catch { return fallback; } }
+function writeJson(key, value) { try { window.localStorage.setItem(key, JSON.stringify(value)); } catch {} }
+function readReadIds() { const value = readJson(READ_KEY, []); return new Set((Array.isArray(value) ? value : []).map(String)); }
+function writeReadIds(ids) { writeJson(READ_KEY, [...ids].slice(0, 600)); window.dispatchEvent(new CustomEvent('velktrade:activity-center-read-updated', { detail: { ids: [...ids].slice(0, 600) } })); }
+function persistReadId(id) { if (!id) return; const ids = readReadIds(); ids.add(String(id)); writeReadIds(ids); window.dispatchEvent(new CustomEvent('velktrade:activity-center-mark-read', { detail: { id } })); }
+function readFeed() { const feed = readJson(FEED_KEY, []); return Array.isArray(feed) ? feed : []; }
+function applyRead(item, readIds = readReadIds()) { const id = notificationId(item); const read = Boolean(item?.read || item?.seen || item?.isRead || readIds.has(String(id))); return { ...item, id, read, seen: read, isRead: read }; }
+function writeFeed(feed) { const readIds = readReadIds(); const normalized = feed.slice(0, 160).map(item => applyRead(item, readIds)); writeJson(FEED_KEY, normalized); }
+function normalizeNotice(item) { const id = notificationId(item); return applyRead({ ...item, id, title: item?.title || 'Notification', message: item?.message || item?.body || '', type: item?.type || item?.kind || 'notice', createdAt: item?.createdAt || item?.created_at || new Date().toISOString() }); }
 function mergeNotices(...lists) { const map = new Map(); for (const list of lists) for (const raw of Array.isArray(list) ? list : []) { const item = normalizeNotice(raw); if (!item.id || map.has(item.id)) continue; map.set(item.id, item); } return [...map.values()].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)).slice(0, 160); }
 
 export default function ActivityCenter({ currentUser, onlineUsers = [], currentRoomId = '', onInvitePlayer = () => {} }) {
@@ -38,19 +45,21 @@ export default function ActivityCenter({ currentUser, onlineUsers = [], currentR
   useEffect(() => {
     function onFeedUpdated(event) { const incoming = asArray(event.detail, ['notifications', 'data']); setNotifications(mergeNotices(incoming, readFeed())); }
     function onOneActivity(event) { const merged = mergeNotices([event.detail], readFeed()); setNotifications(merged); writeFeed(merged); }
+    function onReadUpdated() { setNotifications(mergeNotices(readFeed())); }
     window.addEventListener('velktrade:activity-center-feed-updated', onFeedUpdated);
     window.addEventListener('velktrade:activity-notification', onOneActivity);
+    window.addEventListener('velktrade:activity-center-read-updated', onReadUpdated);
     loadDirectory(); loadLive(); loadNotifications();
     const a = window.setInterval(loadLive, 8000);
     const b = window.setInterval(loadDirectory, 30000);
     const c = window.setInterval(loadNotifications, 15000);
-    return () => { window.removeEventListener('velktrade:activity-center-feed-updated', onFeedUpdated); window.removeEventListener('velktrade:activity-notification', onOneActivity); window.clearInterval(a); window.clearInterval(b); window.clearInterval(c); };
+    return () => { window.removeEventListener('velktrade:activity-center-feed-updated', onFeedUpdated); window.removeEventListener('velktrade:activity-notification', onOneActivity); window.removeEventListener('velktrade:activity-center-read-updated', onReadUpdated); window.clearInterval(a); window.clearInterval(b); window.clearInterval(c); };
   }, []);
 
   const players = useMemo(() => { const map = new Map(); for (const user of directoryUsers) map.set(keyFor(user), user); for (const user of liveUsers) map.set(keyFor(user), { ...(map.get(keyFor(user)) || {}), ...user }); for (const user of Array.isArray(onlineUsers) ? onlineUsers.map(user => normalizeUser(user, true)) : []) map.set(keyFor(user), { ...(map.get(keyFor(user)) || {}), ...user }); return [...map.values()].filter(user => user.username && user.username !== 'Unknown').filter(user => Number(user.id) !== Number(currentUser?.id)).sort((a, b) => Number(b.online) - Number(a.online) || roleRank(b.role) - roleRank(a.role) || a.username.localeCompare(b.username, undefined, { sensitivity: 'base' })); }, [directoryUsers, liveUsers, onlineUsers, currentUser]);
 
   const unread = notifications.filter(item => !item.read && !item.seen && !item.isRead).length;
-  async function markRead(item) { const id = notificationId(item); try { await api(`/api/notifications/${id}/read`, { method: 'POST' }); } catch {} const next = notifications.map(entry => notificationId(entry) === id ? { ...entry, read: true, seen: true, isRead: true } : entry); setNotifications(next); writeFeed(next); }
+  async function markRead(item) { const id = notificationId(item); persistReadId(id); try { await api(`/api/notifications/${id}/read`, { method: 'POST' }); } catch {} const next = notifications.map(entry => notificationId(entry) === id ? { ...entry, read: true, seen: true, isRead: true } : entry).map(normalizeNotice); setNotifications(next); writeFeed(next); }
   function openNotification(item) { const action = item.action || {}; if (action.kind === 'trade' || item.tradeId) window.location.assign(`${window.location.origin}${import.meta.env.BASE_URL || '/'}?trade=${encodeURIComponent(action.id || item.tradeId)}`); else if (action.kind === 'room' || item.roomId) window.location.assign(`${window.location.origin}${import.meta.env.BASE_URL || '/'}?room=${encodeURIComponent(action.id || item.roomId)}`); else if (action.kind === 'bazaar-item' || action.kind === 'auction') window.dispatchEvent(new CustomEvent('velktrade:open-bazaar', { detail: action })); markRead(item); }
 
   const ui = <div className="vt-center-root" style={rootStyle}>
