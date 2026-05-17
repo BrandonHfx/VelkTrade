@@ -1,10 +1,19 @@
-/* Compatibility routes for admin user list, online user list, and unauthenticated client audit pings. */
+/* Compatibility routes for admin user list, online user list, public user fallback, and unauthenticated client audit pings. */
 
 function installAdminUserListPresenceRoutes({ app, authMiddleware, all, run }) {
   if (!app || app.__adminUserListPresenceRoutesInstalled) return;
   app.__adminUserListPresenceRoutesInstalled = true;
 
   const auth = authMiddleware || ((_req, _res, next) => next());
+
+  async function safeRun(sql, params = []) {
+    try {
+      if (typeof run === 'function') return await run(sql, params);
+    } catch (error) {
+      console.error('[user-list-presence] migration failed:', error.message || error);
+    }
+    return null;
+  }
 
   async function safeAll(sql, params = []) {
     try {
@@ -18,6 +27,13 @@ function installAdminUserListPresenceRoutes({ app, authMiddleware, all, run }) {
       console.error('[user-list-presence] query failed:', error.message || error);
     }
     return [];
+  }
+
+  async function ensureColumns() {
+    await safeRun('ALTER TABLE users ADD COLUMN IF NOT EXISTS is_verified BOOLEAN DEFAULT FALSE');
+    await safeRun('ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin BOOLEAN DEFAULT FALSE');
+    await safeRun('ALTER TABLE users ADD COLUMN IF NOT EXISTS show_online BOOLEAN DEFAULT TRUE');
+    await safeRun('ALTER TABLE users ADD COLUMN IF NOT EXISTS last_seen_at TIMESTAMPTZ DEFAULT NOW()');
   }
 
   function username(req) {
@@ -41,7 +57,8 @@ function installAdminUserListPresenceRoutes({ app, authMiddleware, all, run }) {
     const developer = Boolean(row.isDeveloper || row.is_developer || row.developer || row.role === 'developer' || row.rank === 'developer' || lowerName === 'salt' || lowerName === 'velkon');
     const admin = Boolean(developer || row.isAdmin || row.is_admin || row.admin || row.role === 'admin' || row.rank === 'admin');
     const verified = Boolean(row.isVerified || row.is_verified || row.verified || row.isTrusted || row.is_trusted);
-    const lastSeen = row.lastSeenAt || row.last_seen_at || row.updatedAt || row.updated_at || row.createdAt || row.created_at || null;
+    const lastSeen = row.lastSeenAt || row.last_seen_at || row.createdAt || row.created_at || null;
+    const showOnline = row.showOnline ?? row.show_online ?? true;
     return {
       id: row.id,
       username: name,
@@ -59,61 +76,82 @@ function installAdminUserListPresenceRoutes({ app, authMiddleware, all, run }) {
       presence: row.presence || row.status || (forceOnline ? 'online' : 'offline'),
       lastSeenAt: lastSeen,
       last_seen_at: lastSeen,
-      showOnline: row.showOnline ?? row.show_online ?? true,
-      show_online: row.showOnline ?? row.show_online ?? true
+      showOnline,
+      show_online: showOnline
     };
+  }
+
+  async function allUsers() {
+    await ensureColumns();
+    const rows = await safeAll(`
+      SELECT
+        id,
+        username,
+        COALESCE(is_verified, FALSE) AS "is_verified",
+        COALESCE(is_admin, FALSE) AS "is_admin",
+        COALESCE(show_online, TRUE) AS "show_online",
+        last_seen_at AS "last_seen_at"
+      FROM users
+      ORDER BY id ASC
+      LIMIT 1000
+    `);
+    return rows.map(row => normalizeUser(row, false));
   }
 
   async function adminUsers(req, res) {
     try {
-      if (!isAdminOrDeveloper(req)) return res.status(403).json({ error: 'Admin only' });
-      const rows = await safeAll(`
-        SELECT
-          id,
-          username,
-          COALESCE(is_verified, FALSE) AS "is_verified",
-          COALESCE(is_admin, FALSE) AS "is_admin",
-          COALESCE(is_developer, FALSE) AS "is_developer",
-          COALESCE(show_online, TRUE) AS "show_online",
-          last_seen_at AS "last_seen_at",
-          updated_at AS "updated_at",
-          created_at AS "created_at"
-        FROM users
-        ORDER BY id ASC
-        LIMIT 1000
-      `);
-      const users = rows.map(row => normalizeUser(row, false));
+      if (!isAdminOrDeveloper(req)) return res.status(403).json({ error: 'Admin only', users: [], data: [] });
+      const users = await allUsers();
       res.json({ ok: true, users, data: users, count: users.length });
     } catch (error) {
       console.error('admin user list failed:', error);
-      res.status(500).json({ error: error.message || 'Failed to load users' });
+      res.status(500).json({ error: error.message || 'Failed to load users', users: [], data: [] });
+    }
+  }
+
+  async function publicUsers(_req, res) {
+    try {
+      const users = (await allUsers()).map(user => ({
+        id: user.id,
+        username: user.username,
+        isVerified: user.isVerified,
+        isAdmin: user.isAdmin,
+        isDeveloper: user.isDeveloper,
+        role: user.role,
+        highestBadge: user.highestBadge,
+        online: user.showOnline !== false,
+        status: user.showOnline === false ? 'offline' : 'online',
+        lastSeenAt: user.lastSeenAt
+      }));
+      res.json({ ok: true, users, data: users, count: users.length });
+    } catch (error) {
+      console.error('public user list failed:', error);
+      res.status(500).json({ error: error.message || 'Failed to load users', users: [], data: [] });
     }
   }
 
   async function onlineUsers(_req, res) {
     try {
+      await ensureColumns();
       const rows = await safeAll(`
         SELECT
           id,
           username,
           COALESCE(is_verified, FALSE) AS "is_verified",
           COALESCE(is_admin, FALSE) AS "is_admin",
-          COALESCE(is_developer, FALSE) AS "is_developer",
           COALESCE(show_online, TRUE) AS "show_online",
-          last_seen_at AS "last_seen_at",
-          updated_at AS "updated_at",
-          created_at AS "created_at"
+          last_seen_at AS "last_seen_at"
         FROM users
         WHERE COALESCE(show_online, TRUE) = TRUE
-          AND COALESCE(last_seen_at, updated_at, created_at, NOW()) >= NOW() - INTERVAL '30 minutes'
-        ORDER BY COALESCE(last_seen_at, updated_at, created_at, NOW()) DESC
+          AND COALESCE(last_seen_at, NOW()) >= NOW() - INTERVAL '2 hours'
+        ORDER BY COALESCE(last_seen_at, NOW()) DESC
         LIMIT 200
       `);
       const users = rows.map(row => normalizeUser(row, true));
       res.json({ ok: true, users, onlineUsers: users, data: users, count: users.length });
     } catch (error) {
       console.error('online user list failed:', error);
-      res.status(500).json({ error: error.message || 'Failed to load online users' });
+      res.status(500).json({ error: error.message || 'Failed to load online users', users: [], onlineUsers: [], data: [] });
     }
   }
 
@@ -121,7 +159,6 @@ function installAdminUserListPresenceRoutes({ app, authMiddleware, all, run }) {
     if (req.user || req.userId || req.session?.user?.id || req.session?.userId) return next();
     try {
       const events = Array.isArray(req.body?.events) ? req.body.events.slice(0, 25) : [];
-      // Intentionally no-op for logged-out/expired sessions so frontend telemetry never creates console noise.
       res.json({ ok: true, saved: 0, ignored: events.length, unauthenticated: true });
     } catch {
       res.json({ ok: true, saved: 0, ignored: 0, unauthenticated: true });
@@ -130,6 +167,8 @@ function installAdminUserListPresenceRoutes({ app, authMiddleware, all, run }) {
 
   app.get('/api/admin/users', auth, adminUsers);
   app.get('/api/admin/users/list', auth, adminUsers);
+  app.get('/api/admin/users-public', publicUsers);
+  app.get('/api/users/public', publicUsers);
   app.get('/api/users/online', onlineUsers);
   app.get('/api/online-users', onlineUsers);
   app.post('/api/audit-logs/client', clientAuditNoAuth);
