@@ -19,7 +19,8 @@ function vtText(value, fallback = '') {
 
 function parseBulkUrls(value) {
   return Array.from(new Set(String(value || '').split(/[\s,]+/).map(part => part.trim()).filter(Boolean)));
-}\n
+}
+
 function addThousandsCommas(numberText) {
   const [whole, decimal] = String(numberText).replace(/,/g, '').split('.');
   const withCommas = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
