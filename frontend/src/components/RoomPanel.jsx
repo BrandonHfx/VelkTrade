@@ -43,11 +43,17 @@ export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
   const [offerLocked, setOfferLocked] = useState(false);
   const [accepted, setAccepted] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
+  const [localActivity, setLocalActivity] = useState([]);
   const activeRoomId = room?.roomId || room?.id || '';
   const activeRoomUrl = useMemo(() => roomUrl(activeRoomId), [activeRoomId]);
   const participants = Array.isArray(room?.players) ? room.players : Array.isArray(room?.users) ? room.users : [];
   const activity = Array.isArray(room?.activity) ? room.activity : Array.isArray(room?.events) ? room.events : [];
+  const visibleActivity = [...activity, ...localActivity];
   const draftIcValue = parseIc(draftIc);
+
+  function addLocalActivity(message) {
+    setLocalActivity(items => [...items.slice(-5), { id: `${Date.now()}-${items.length}`, message }]);
+  }
 
   async function copyRoom() {
     if (!activeRoomUrl) return;
@@ -85,6 +91,25 @@ export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
     setOfferLocked(false);
     setAccepted(false);
     setConfirmed(false);
+    addLocalActivity('Draft reset locally.');
+  }
+
+  function toggleLock() {
+    setOfferLocked(value => {
+      addLocalActivity(value ? 'Offer unlocked locally.' : 'Offer locked locally.');
+      return !value;
+    });
+  }
+
+  function acceptOffer() {
+    setOfferLocked(true);
+    setAccepted(true);
+    addLocalActivity('Offer accepted locally.');
+  }
+
+  function confirmTrade() {
+    setConfirmed(true);
+    addLocalActivity('Trade marked confirmed in-game locally.');
   }
 
   return (
@@ -144,9 +169,9 @@ export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
       </div>
 
       <div className="vt-room-offer-actions">
-        <button type="button" onClick={() => setOfferLocked(value => !value)} disabled={accepted || confirmed}>{offerLocked ? 'Unlock Offer' : 'Lock Offer'}</button>
-        <button type="button" onClick={() => { setOfferLocked(true); setAccepted(true); }} disabled={!offerLocked || accepted}>Accept Offer</button>
-        <button type="button" onClick={() => setConfirmed(true)} disabled={!accepted || confirmed}>Confirm In-Game</button>
+        <button type="button" onClick={toggleLock} disabled={accepted || confirmed}>{offerLocked ? 'Unlock Offer' : 'Lock Offer'}</button>
+        <button type="button" onClick={acceptOffer} disabled={!offerLocked || accepted}>Accept Offer</button>
+        <button type="button" onClick={confirmTrade} disabled={!accepted || confirmed}>Confirm In-Game</button>
         <button type="button" className="ghost" onClick={resetDraft}>Reset Draft</button>
       </div>
 
@@ -164,7 +189,7 @@ export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
 
       <div className="vt-room-activity-feed">
         <h3>Room Activity</h3>
-        {(activity.length ? activity.slice(-4) : ['Room created or ready.', 'Waiting for offer changes.', 'Acceptance and confirmation events will appear here.']).map((entry, index) => (
+        {(visibleActivity.length ? visibleActivity.slice(-4) : ['Room created or ready.', 'Waiting for offer changes.', 'Acceptance and confirmation events will appear here.']).map((entry, index) => (
           <span key={entry?.id || index}>{activityText(entry)}</span>
         ))}
       </div>
