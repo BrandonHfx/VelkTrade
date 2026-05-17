@@ -22,6 +22,12 @@ function parseIc(value) {
   return Number.isFinite(number) ? number : 0;
 }
 
+function roomDeepUrl(roomId) {
+  const base = import.meta.env.BASE_URL || '/';
+  const cleanBase = base.endsWith('/') ? base.slice(0, -1) : base;
+  return `${window.location.origin}${cleanBase}/room/${encodeURIComponent(roomId)}`;
+}
+
 function buildFallbackMetrics({ inventory, trades }) {
   const listed = (inventory || []).filter(item => String(item.price || '').trim());
   const completed = (trades || []).filter(trade => ['completed', 'confirmed'].includes(String(trade.status || '').toLowerCase()));
@@ -147,6 +153,7 @@ export default function Dashboard({
   const [profileUsername, setProfileUsername] = useState('');
   const [showFaq, setShowFaq] = useState(false);
   const [openTradeCount, setOpenTradeCount] = useState(() => Number(window.localStorage.getItem(OPEN_TRADE_COUNT_KEY) || 0));
+  const [createRoomBusy, setCreateRoomBusy] = useState(false);
 
   useEffect(() => {
     const hasSeenFaq = window.localStorage.getItem(DASHBOARD_FAQ_KEY) === 'true';
@@ -173,6 +180,30 @@ export default function Dashboard({
   function closeFaq() {
     window.localStorage.setItem(DASHBOARD_FAQ_KEY, 'true');
     setShowFaq(false);
+  }
+
+  async function createRoomDirect() {
+    if (createRoomBusy) return;
+    setCreateRoomBusy(true);
+    try {
+      if (typeof onCreateRoom === 'function') {
+        const result = await onCreateRoom();
+        if (result) return;
+      }
+      const data = await api('/api/rooms', { method: 'POST', body: JSON.stringify({}) });
+      const room = data.room || data;
+      const nextRoomId = room?.roomId || room?.id || room?.code;
+      if (!nextRoomId) throw new Error('Room was created without an id.');
+      window.location.href = roomDeepUrl(nextRoomId);
+    } catch (error) {
+      console.error('Create room failed:', error);
+      const data = await api('/api/rooms', { method: 'POST', body: JSON.stringify({}) });
+      const room = data.room || data;
+      const nextRoomId = room?.roomId || room?.id || room?.code;
+      if (nextRoomId) window.location.href = roomDeepUrl(nextRoomId);
+    } finally {
+      setCreateRoomBusy(false);
+    }
   }
 
   function submitJoinRoom(event) {
@@ -217,7 +248,7 @@ export default function Dashboard({
         </button>
 
         <button className="dashboard-tile" onClick={() => onNavigate('bazaar')}><span>Bazaar</span><small>Listings, auctions, watchlists</small></button>
-        <button className="dashboard-tile" onClick={onCreateRoom}><span>Create Room</span><small>Start a live trade room</small></button>
+        <button className="dashboard-tile" onClick={createRoomDirect} disabled={createRoomBusy}><span>{createRoomBusy ? 'Creating...' : 'Create Room'}</span><small>Start a live trade room</small></button>
 
         <form className="join-card" onSubmit={submitJoinRoom}>
           <h3>Join Room</h3>
