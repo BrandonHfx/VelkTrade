@@ -118,6 +118,23 @@ function makeUserProfilePath(username) {
   return `${window.location.origin}${cleanBase}/user/${encodeURIComponent(username)}`;
 }
 
+function userIsAdmin(user) {
+  const username = String(user?.username || '').trim().toLowerCase();
+  return Boolean(
+    user?.isAdmin ||
+    user?.is_admin ||
+    user?.admin ||
+    user?.isDeveloper ||
+    user?.is_developer ||
+    user?.role === 'admin' ||
+    user?.role === 'developer' ||
+    user?.highestBadge === 'admin' ||
+    user?.highestBadge === 'developer' ||
+    username === 'salt' ||
+    username === 'velkon'
+  );
+}
+
 export default function App() {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 2 } }),
@@ -850,6 +867,7 @@ async function invitePlayerToRoom(username) {
   }
 
   const roomUrl = room?.roomId ? makeRoomPath(room.roomId) : '';
+  const isAdmin = userIsAdmin(user);
 
   if (!user && view !== 'userProfile' && view !== 'login') {
     return <AuthForm onLogin={setUser} />;
@@ -892,7 +910,7 @@ async function invitePlayerToRoom(username) {
         <header className="topbar">
           <div>
             <h1>VelkTrade</h1>
-            <p>{user ? `Logged in as ${user.username}${user.isAdmin ? ' · Admin' : ''}` : 'Viewing as guest'}</p>
+            <p>{user ? `Logged in as ${user.username}${isAdmin ? ' · Admin' : ''}` : 'Viewing as guest'}</p>
           </div>
 
           <div className="inline-controls">
@@ -1048,7 +1066,7 @@ async function invitePlayerToRoom(username) {
           <Bazaar currentUser={user} />
         )}
 
-        {user && view === 'admin' && user.isAdmin && (
+        {user && view === 'admin' && isAdmin && (
           <AdminPanel currentUser={user} />
         )}
 
