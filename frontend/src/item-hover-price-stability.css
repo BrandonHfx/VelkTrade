@@ -1,24 +1,10 @@
-/*
-  Stable item hover price display.
-  React used to swap the title text itself to the price on hover, which changed the
-  text width and caused mouse enter/leave flicker. The JS guard blocks that swap;
-  this CSS renders the price as an overlay without changing layout.
-*/
+/* Pure CSS stable item hover price display. */
 
 .item-card,
-.mini-trade-item,
-.bazaar-item-card,
-.inventory-item-card,
-.unified-item-card,
-.folder-item-card,
-.item-card-shell {
-  contain: layout paint;
-}
-
-.item-card[data-price],
-.inventory-mosaic-item[data-price],
-.vt-unified-item-card[data-price] {
+.inventory-mosaic-item,
+.vt-unified-item-card {
   position: relative !important;
+  contain: layout paint;
 }
 
 .item-card[data-price] span,
@@ -33,13 +19,16 @@
 .inventory-mosaic-item[data-price] small,
 .inventory-mosaic-item[data-price] strong,
 .inventory-mosaic-item[data-price] em,
+.inventory-mosaic-item[data-price] .item-title,
+.inventory-mosaic-item[data-price] .item-name,
 .vt-unified-item-card[data-price] span,
 .vt-unified-item-card[data-price] small,
 .vt-unified-item-card[data-price] strong,
-.vt-unified-item-card[data-price] em {
+.vt-unified-item-card[data-price] em,
+.vt-unified-item-card[data-price] .item-title,
+.vt-unified-item-card[data-price] .item-name {
   pointer-events: none !important;
   transform: none !important;
-  transition: color .12s ease, opacity .12s ease !important;
 }
 
 .item-card[data-price] img,
@@ -56,7 +45,7 @@
   left: 10px;
   right: 10px;
   bottom: 9px;
-  z-index: 6;
+  z-index: 25;
   min-height: 24px;
   display: flex;
   align-items: center;
@@ -68,39 +57,38 @@
   line-height: 1;
   text-align: center;
   text-shadow: 0 2px 8px rgba(0,0,0,.85);
-  background: rgba(5, 6, 12, .72);
-  border: 1px solid rgba(255, 209, 102, .24);
+  background: rgba(5, 6, 12, .78);
+  border: 1px solid rgba(255, 209, 102, .26);
   box-shadow: 0 8px 22px rgba(0,0,0,.28), 0 0 14px rgba(255,209,102,.14);
   opacity: 0;
   visibility: hidden;
   transform: translateY(4px);
-  transition: opacity .12s ease, transform .12s ease, visibility .12s ease;
-  pointer-events: none;
+  transition: opacity .1s ease, transform .1s ease, visibility .1s ease;
+  pointer-events: none !important;
 }
 
 .item-card[data-price]:hover::after,
-.item-card[data-price].vt-css-price-hover::after,
+.item-card[data-price]:focus-within::after,
 .inventory-mosaic-item[data-price]:hover::after,
-.inventory-mosaic-item[data-price].vt-css-price-hover::after,
+.inventory-mosaic-item[data-price]:focus-within::after,
 .vt-unified-item-card[data-price]:hover::after,
-.vt-unified-item-card[data-price].vt-css-price-hover::after {
+.vt-unified-item-card[data-price]:focus-within::after {
   opacity: 1;
   visibility: visible;
   transform: translateY(0);
 }
 
 .item-card[data-price]:hover .inventory-mosaic-title,
-.item-card[data-price].vt-css-price-hover .inventory-mosaic-title,
+.item-card[data-price]:focus-within .inventory-mosaic-title,
 .inventory-mosaic-item[data-price]:hover .inventory-mosaic-title,
-.inventory-mosaic-item[data-price].vt-css-price-hover .inventory-mosaic-title,
+.inventory-mosaic-item[data-price]:focus-within .inventory-mosaic-title,
 .vt-unified-item-card[data-price]:hover .inventory-mosaic-title,
-.vt-unified-item-card[data-price].vt-css-price-hover .inventory-mosaic-title {
+.vt-unified-item-card[data-price]:focus-within .inventory-mosaic-title {
   opacity: 0;
 }
 
-.item-card[data-price]:not(:hover):not(.vt-css-price-hover)::after,
-.inventory-mosaic-item[data-price]:not(:hover):not(.vt-css-price-hover)::after,
-.vt-unified-item-card[data-price]:not(:hover):not(.vt-css-price-hover)::after {
-  opacity: 0;
-  visibility: hidden;
+.item-card[data-price='']::after,
+.inventory-mosaic-item[data-price='']::after,
+.vt-unified-item-card[data-price='']::after {
+  display: none !important;
 }
