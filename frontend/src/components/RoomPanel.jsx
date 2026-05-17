@@ -1,23 +1,71 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+
+function roomUrl(roomId) {
+  if (!roomId) return '';
+  const base = import.meta.env.BASE_URL || '/';
+  const cleanBase = base.endsWith('/') ? base.slice(0, -1) : base;
+  return `${window.location.origin}${cleanBase}/room/${encodeURIComponent(roomId)}`;
+}
 
 export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
   const [joinId, setJoinId] = useState('');
+  const [copied, setCopied] = useState(false);
+  const activeRoomId = room?.roomId || room?.id || '';
+  const activeRoomUrl = useMemo(() => roomUrl(activeRoomId), [activeRoomId]);
+
+  async function copyRoom() {
+    if (!activeRoomUrl) return;
+    try {
+      await navigator.clipboard.writeText(activeRoomUrl);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1400);
+    } catch {
+      window.prompt('Copy room link:', activeRoomUrl);
+    }
+  }
+
+  function submitJoin(event) {
+    event.preventDefault();
+    const cleanId = joinId.trim();
+    if (!cleanId) return;
+    onJoinRoom(cleanId);
+    setJoinId('');
+  }
 
   return (
-    <section className="card room-panel">
-      <div>
-        <h2>Room</h2>
-        <p>{room ? `Room ID: ${room.roomId}` : 'Create or join a 1v1 live trading room.'}</p>
+    <section className="card room-panel vt-room-panel-modern">
+      <div className="vt-room-hero">
+        <p className="dashboard-kicker">Live Trade Room</p>
+        <h2>{activeRoomId ? `Room ${activeRoomId}` : 'Create or join a 1v1 trading room'}</h2>
+        <p className="muted">
+          {activeRoomId
+            ? 'Share this room link, build offers, review both sides, then confirm the trade in-game.'
+            : 'Start a live trade room for real-time item offers, IC negotiation, and confirmation tracking.'}
+        </p>
       </div>
 
-      <div className="inline-controls">
-        <button onClick={onCreateRoom}>Create Room</button>
-        <input
-          value={joinId}
-          onChange={event => setJoinId(event.target.value)}
-          placeholder="Room ID"
-        />
-        <button onClick={() => onJoinRoom(joinId)}>Join Room</button>
+      <div className="vt-room-status-grid">
+        <span><strong>{activeRoomId ? 'Active' : 'Ready'}</strong><em>Status</em></span>
+        <span><strong>1v1</strong><em>Room type</em></span>
+        <span><strong>Offer Lock</strong><em>Trade flow</em></span>
+      </div>
+
+      {activeRoomId && (
+        <div className="vt-room-share-box">
+          <div>
+            <span>Shareable room link</span>
+            <code>{activeRoomUrl}</code>
+          </div>
+          <button type="button" className="ghost" onClick={copyRoom}>{copied ? 'Copied' : 'Copy Link'}</button>
+        </div>
+      )}
+
+      <div className="vt-room-actions">
+        <button type="button" onClick={onCreateRoom}>{activeRoomId ? 'Create New Room' : 'Create Room'}</button>
+        <form className="vt-room-join-form" onSubmit={submitJoin}>
+          <input value={joinId} onChange={event => setJoinId(event.target.value)} placeholder="Enter room ID" />
+          <button type="submit">Join Room</button>
+        </form>
       </div>
     </section>
   );
