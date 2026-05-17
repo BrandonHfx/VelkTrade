@@ -4,6 +4,7 @@ import ReactDOM from 'react-dom/client';
 import './auto-refresh-on-update.js';
 import './select-and-screen-persistence.js';
 import './activity-notification-poller.js';
+import './room-api-socket-bridge.js';
 import './trade-buy-offer-alerts.js';
 import './persistent-auction-alerts.js';
 import './bulk-select-event-guard.js';
