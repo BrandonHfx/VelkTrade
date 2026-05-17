@@ -43,8 +43,33 @@ function isTradeInventoryCard(card) {
   return Boolean(closestTradeInventoryPanel(card));
 }
 
+function moveRoomInfoIntoTopbar() {
+  const roomCard = document.querySelector('.room-info-card');
+  const topbar = document.querySelector('.topbar');
+  if (!roomCard || !topbar || roomCard.dataset.vtMovedToTopbar === 'true') return;
+
+  const summary = document.createElement('div');
+  summary.className = 'vt-live-room-topbar-meta';
+  const roomId = text(roomCard.querySelector('p strong')?.textContent) || 'Not in a room';
+  const linkText = text([...roomCard.querySelectorAll('p')].find(p => text(p.textContent).toLowerCase().includes('room link'))?.textContent).replace(/^Room link:\s*/i, '');
+  summary.innerHTML = `<span><strong>Room</strong> ${roomId}</span>${linkText ? `<code>${linkText}</code>` : ''}`;
+
+  const controls = document.createElement('div');
+  controls.className = 'vt-live-room-topbar-controls';
+  roomCard.querySelectorAll('.inline-controls button').forEach(button => controls.appendChild(button));
+  const inviteForm = roomCard.querySelector('.room-invite-form');
+  if (inviteForm) controls.appendChild(inviteForm);
+
+  const topbarRight = topbar.querySelector('.inline-controls') || topbar;
+  topbarRight.prepend(controls);
+  topbar.querySelector('div')?.appendChild(summary);
+  roomCard.dataset.vtMovedToTopbar = 'true';
+  roomCard.style.display = 'none';
+}
+
 function markLiveTradeInventoryCards() {
   if (!liveTradeActive()) return;
+  moveRoomInfoIntoTopbar();
   document.querySelectorAll('.inventory-card-section .vt-unified-item-card,.inventory-card-section .item-card').forEach(card => {
     if (!isTradeInventoryCard(card)) return;
     card.dataset.noItemPopup = 'true';
@@ -53,43 +78,64 @@ function markLiveTradeInventoryCards() {
   });
 }
 
-function addItemByDoubleClick(card) {
-  const dbl = new MouseEvent('dblclick', { bubbles: true, cancelable: true, view: window });
-  dbl.__velktradeSyntheticTradeClick = true;
-  card.dispatchEvent(dbl);
+function preserveScroll(callback) {
+  const scrollX = window.scrollX;
+  const scrollY = window.scrollY;
+  callback();
+  requestAnimationFrame(() => window.scrollTo(scrollX, scrollY));
+  window.setTimeout(() => window.scrollTo(scrollX, scrollY), 0);
 }
 
-function makeDragGhost(card, event) {
+function addItemByDoubleClick(card) {
+  preserveScroll(() => {
+    const dbl = new MouseEvent('dblclick', { bubbles: true, cancelable: true, view: window });
+    dbl.__velktradeSyntheticTradeClick = true;
+    card.dispatchEvent(dbl);
+  });
+}
+
+function makeDragGhost(card, event, state) {
   const rect = card.getBoundingClientRect();
   const ghost = card.cloneNode(true);
   ghost.classList.add('velktrade-native-drag-ghost');
   ghost.style.position = 'fixed';
-  ghost.style.left = `${event.clientX - Math.min(rect.width / 2, 90)}px`;
-  ghost.style.top = `${event.clientY - 45}px`;
+  ghost.style.left = `${event.clientX - state.offsetX}px`;
+  ghost.style.top = `${event.clientY - state.offsetY}px`;
   ghost.style.width = `${Math.min(rect.width || 160, 190)}px`;
   ghost.style.pointerEvents = 'none';
   ghost.style.zIndex = '999999';
-  ghost.style.opacity = '0.88';
-  ghost.style.transform = 'scale(0.96)';
+  ghost.style.opacity = '0.9';
+  ghost.style.transform = 'scale(1)';
   ghost.style.filter = 'drop-shadow(0 18px 32px rgba(0,0,0,.45))';
   document.body.appendChild(ghost);
   return ghost;
 }
 
-function moveDragGhost(ghost, event) {
+function moveDragGhost(ghost, event, state) {
   if (!ghost) return;
-  ghost.style.left = `${event.clientX - Math.min(ghost.offsetWidth / 2, 90)}px`;
-  ghost.style.top = `${event.clientY - 45}px`;
+  ghost.style.left = `${event.clientX - state.offsetX}px`;
+  ghost.style.top = `${event.clientY - state.offsetY}px`;
+}
+
+function pointInsideExpandedRect(event, element, padding = 34) {
+  const rect = element.getBoundingClientRect();
+  return event.clientX >= rect.left - padding && event.clientX <= rect.right + padding && event.clientY >= rect.top - padding && event.clientY <= rect.bottom + padding;
 }
 
 function offerDropFromPoint(event) {
   const element = document.elementFromPoint(event.clientX, event.clientY);
-  const drop = element?.closest?.('#my-offer-drop,.trade-zone,.vt-live-offer-zone');
-  if (!drop) return null;
-  const zone = drop.id === 'my-offer-drop' ? drop : drop.querySelector?.('#my-offer-drop') || drop.closest?.('#my-offer-drop');
-  if (zone) return zone;
-  const heading = text(drop.querySelector?.('h2,h3,strong')?.textContent).toLowerCase();
-  return heading.includes('your offer') ? drop : null;
+  const direct = element?.closest?.('#my-offer-drop,.trade-zone,.vt-live-offer-zone');
+  const candidates = Array.from(document.querySelectorAll('.vt-live-offer-zone'));
+  const yourOfferPanel = candidates.find(panel => text(panel.querySelector('h2,h3,strong')?.textContent).toLowerCase().includes('your offer'));
+
+  if (direct) {
+    const panel = direct.closest?.('.vt-live-offer-zone') || direct;
+    const heading = text(panel.querySelector?.('h2,h3,strong')?.textContent).toLowerCase();
+    if (direct.id === 'my-offer-drop' || heading.includes('your offer')) return panel;
+  }
+
+  if (yourOfferPanel && pointInsideExpandedRect(event, yourOfferPanel, 42)) return yourOfferPanel;
+  return null;
 }
 
 function blockTradeCardPopout(event) {
@@ -98,6 +144,7 @@ function blockTradeCardPopout(event) {
   if (event.target?.closest?.('button,input,textarea,select,a,.bulk-select-pill')) return null;
   card.dataset.noItemPopup = 'true';
   card.dataset.vtTradeAddCard = 'true';
+  event.preventDefault();
   event.stopPropagation();
   event.stopImmediatePropagation?.();
   return card;
@@ -111,7 +158,7 @@ function installTradeClickHotfix() {
   let dragState = null;
   const observer = new MutationObserver(markLiveTradeInventoryCards);
   observer.observe(document.documentElement, { childList: true, subtree: true });
-  window.setInterval(markLiveTradeInventoryCards, 1200);
+  window.setInterval(markLiveTradeInventoryCards, 800);
 
   document.addEventListener('click', event => {
     if (event.__velktradeSyntheticTradeClick) return;
@@ -131,11 +178,14 @@ function installTradeClickHotfix() {
     if (event.button !== undefined && event.button !== 0) return;
     const card = blockTradeCardPopout(event);
     if (!card) return;
+    const rect = card.getBoundingClientRect();
 
     dragState = {
       card,
       startX: event.clientX,
       startY: event.clientY,
+      offsetX: event.clientX - rect.left,
+      offsetY: event.clientY - rect.top,
       moved: false,
       ghost: null
     };
@@ -156,18 +206,18 @@ function installTradeClickHotfix() {
   document.addEventListener('pointermove', event => {
     if (!dragState) return;
     const distance = Math.hypot(event.clientX - dragState.startX, event.clientY - dragState.startY);
-    if (distance < 7 && !dragState.moved) return;
+    if (distance < 5 && !dragState.moved) return;
 
     dragState.moved = true;
     event.preventDefault();
     event.stopPropagation();
 
     if (!dragState.ghost) {
-      dragState.ghost = makeDragGhost(dragState.card, event);
+      dragState.ghost = makeDragGhost(dragState.card, event, dragState);
       document.body.classList.add('velktrade-native-dragging');
     }
 
-    moveDragGhost(dragState.ghost, event);
+    moveDragGhost(dragState.ghost, event, dragState);
     const drop = offerDropFromPoint(event);
     document.querySelectorAll('.velktrade-native-drop-active').forEach(node => node.classList.remove('velktrade-native-drop-active'));
     drop?.classList?.add('velktrade-native-drop-active');
