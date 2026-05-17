@@ -60,6 +60,12 @@ export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
         </div>
       )}
 
+      <div className="vt-room-checklist">
+        <span><strong>1</strong><em>Add items or IC to the offer.</em></span>
+        <span><strong>2</strong><em>Both players review and accept.</em></span>
+        <span><strong>3</strong><em>Confirm the trade in-game.</em></span>
+      </div>
+
       <div className="vt-room-actions">
         <button type="button" onClick={onCreateRoom}>{activeRoomId ? 'Create New Room' : 'Create Room'}</button>
         <form className="vt-room-join-form" onSubmit={submitJoin}>
