@@ -18,6 +18,7 @@ import './auction-rewrite-v2.css';
 import './inventory-escrow-controls.css';
 import './persistent-auction-alerts.css';
 import './admin-economy-testview.css';
+import './admin-modern-panel.css';
 import './admin-test-view-mode.css';
 import './folder-export-actions.css';
 import './folder-tools-modern.css';
