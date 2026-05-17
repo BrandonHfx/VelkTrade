@@ -9,6 +9,7 @@ import './persistent-auction-alerts.js';
 import './bulk-select-event-guard.js';
 import './auction-first-bid-minimum-hotfix.js';
 import './admin-test-view-mode.js';
+import './item-hover-price-swap-guard.js';
 import App from './App.jsx';
 import AppErrorBoundary from './components/AppErrorBoundary.jsx';
 import './styles.css';
