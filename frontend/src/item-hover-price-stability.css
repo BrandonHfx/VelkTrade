@@ -1,10 +1,18 @@
-/* Pure CSS stable item hover price display. */
+/* Stable item hover price display.
+   The title area must never change or disappear on hover. Price appears as a
+   top-corner badge so moving over the title cannot create a hover/cursor loop. */
 
 .item-card,
 .inventory-mosaic-item,
 .vt-unified-item-card {
   position: relative !important;
   contain: layout paint;
+}
+
+.item-card[data-price],
+.inventory-mosaic-item[data-price],
+.vt-unified-item-card[data-price] {
+  cursor: pointer !important;
 }
 
 .item-card[data-price] span,
@@ -28,13 +36,18 @@
 .vt-unified-item-card[data-price] .item-title,
 .vt-unified-item-card[data-price] .item-name {
   pointer-events: none !important;
+  opacity: 1 !important;
+  visibility: visible !important;
   transform: none !important;
+  transition: none !important;
+  cursor: inherit !important;
 }
 
 .item-card[data-price] img,
 .inventory-mosaic-item[data-price] img,
 .vt-unified-item-card[data-price] img {
   pointer-events: none !important;
+  cursor: inherit !important;
 }
 
 .item-card[data-price]::after,
@@ -42,29 +55,34 @@
 .vt-unified-item-card[data-price]::after {
   content: attr(data-price);
   position: absolute;
-  left: 10px;
-  right: 10px;
-  bottom: 9px;
+  top: 8px;
+  right: 8px;
+  left: auto;
+  bottom: auto;
   z-index: 25;
-  min-height: 24px;
-  display: flex;
+  max-width: calc(100% - 16px);
+  min-height: 23px;
+  padding: 5px 8px;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   border-radius: 999px;
   color: #ffd166;
   font-weight: 950;
-  font-size: .92rem;
+  font-size: .78rem;
   line-height: 1;
+  white-space: nowrap;
   text-align: center;
   text-shadow: 0 2px 8px rgba(0,0,0,.85);
-  background: rgba(5, 6, 12, .78);
-  border: 1px solid rgba(255, 209, 102, .26);
+  background: rgba(5, 6, 12, .82);
+  border: 1px solid rgba(255, 209, 102, .28);
   box-shadow: 0 8px 22px rgba(0,0,0,.28), 0 0 14px rgba(255,209,102,.14);
   opacity: 0;
   visibility: hidden;
-  transform: translateY(4px);
+  transform: translateY(-4px);
   transition: opacity .1s ease, transform .1s ease, visibility .1s ease;
   pointer-events: none !important;
+  cursor: inherit !important;
 }
 
 .item-card[data-price]:hover::after,
@@ -84,7 +102,8 @@
 .inventory-mosaic-item[data-price]:focus-within .inventory-mosaic-title,
 .vt-unified-item-card[data-price]:hover .inventory-mosaic-title,
 .vt-unified-item-card[data-price]:focus-within .inventory-mosaic-title {
-  opacity: 0;
+  opacity: 1 !important;
+  visibility: visible !important;
 }
 
 .item-card[data-price='']::after,
