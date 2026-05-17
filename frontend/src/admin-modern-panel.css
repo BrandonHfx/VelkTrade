@@ -222,6 +222,70 @@
   font-size: 0.85rem;
 }
 
+.admin-item-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(86px, 1fr));
+  gap: 8px;
+  margin: 9px 0;
+}
+
+.admin-item-preview,
+.admin-modern-list article.admin-item-preview {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px;
+  border-radius: 14px;
+  border: 1px solid rgba(151, 126, 255, 0.18);
+  background: rgba(5, 6, 12, 0.3);
+}
+
+.admin-item-preview img,
+.admin-item-preview-placeholder {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: contain;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.3);
+}
+
+.admin-item-preview-placeholder {
+  display: grid;
+  place-items: center;
+  color: var(--vt-muted, #aca3c4);
+  font-weight: 950;
+}
+
+.admin-item-preview span,
+.admin-item-preview em {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.76rem;
+}
+
+.admin-item-preview span {
+  color: var(--vt-text, #f5f1ff);
+  font-weight: 900;
+}
+
+.admin-item-preview em {
+  color: var(--vt-gold, #ffd166);
+  font-style: normal;
+  font-weight: 900;
+}
+
+.admin-economy-preview-list {
+  display: grid;
+  gap: 10px;
+}
+
+.admin-economy-listing {
+  display: grid;
+  gap: 8px;
+}
+
 .admin-modern-trade-body {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
