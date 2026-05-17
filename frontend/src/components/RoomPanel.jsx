@@ -40,6 +40,7 @@ export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
   const [copied, setCopied] = useState(false);
   const [summaryCopied, setSummaryCopied] = useState(false);
   const [draftIc, setDraftIc] = useState('');
+  const [offerLocked, setOfferLocked] = useState(false);
   const activeRoomId = room?.roomId || room?.id || '';
   const activeRoomUrl = useMemo(() => roomUrl(activeRoomId), [activeRoomId]);
   const participants = Array.isArray(room?.players) ? room.players : Array.isArray(room?.users) ? room.users : [];
@@ -92,7 +93,7 @@ export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
       <div className="vt-room-status-grid">
         <span><strong>{activeRoomId ? 'Active' : 'Ready'}</strong><em>Status</em></span>
         <span><strong>{participants.length || 1}/2</strong><em>Participants</em></span>
-        <span><strong>Offer Lock</strong><em>Trade flow</em></span>
+        <span><strong>{offerLocked ? 'Locked' : 'Offer Lock'}</strong><em>Trade flow</em></span>
       </div>
 
       {activeRoomId && (
@@ -122,8 +123,8 @@ export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
 
       <div className="vt-room-offer-board">
         <article className="vt-room-offer-side">
-          <header><strong>Your Offer</strong><span>{draftIcValue > 0 ? 'Has IC' : 'Draft'}</span></header>
-          <label className="vt-room-ic-input"><span>IC Amount</span><input value={draftIc} onChange={event => setDraftIc(event.target.value)} placeholder="0 IC" inputMode="numeric" /></label>
+          <header><strong>Your Offer</strong><span>{offerLocked ? 'Locked' : draftIcValue > 0 ? 'Has IC' : 'Draft'}</span></header>
+          <label className="vt-room-ic-input"><span>IC Amount</span><input value={draftIc} onChange={event => setDraftIc(event.target.value)} placeholder="0 IC" inputMode="numeric" disabled={offerLocked} /></label>
           <div className="vt-room-offer-empty">Add items from inventory or include IC.</div>
         </article>
         <article className="vt-room-offer-side">
@@ -133,10 +134,15 @@ export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
         </article>
       </div>
 
+      <div className="vt-room-offer-actions">
+        <button type="button" onClick={() => setOfferLocked(value => !value)}>{offerLocked ? 'Unlock Offer' : 'Lock Offer'}</button>
+        <button type="button" className="ghost" onClick={() => { setDraftIc(''); setOfferLocked(false); }}>Reset Draft</button>
+      </div>
+
       <div className="vt-room-value-summary">
         <span><strong>{formatIc(draftIc)}</strong><em>Your visible IC draft</em></span>
         <span><strong>Pending</strong><em>Their visible IC draft</em></span>
-        <span><strong>{draftIcValue > 0 ? 'Ready to review' : 'Empty offer'}</strong><em>Offer warning</em></span>
+        <span><strong>{offerLocked ? 'Locked for review' : draftIcValue > 0 ? 'Ready to review' : 'Empty offer'}</strong><em>Offer warning</em></span>
       </div>
 
       <div className="vt-room-checklist">
