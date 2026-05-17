@@ -88,6 +88,49 @@
   background: rgba(5, 6, 12, 0.32);
 }
 
+.vt-room-offer-items {
+  display: grid;
+  gap: 8px;
+}
+
+.vt-room-offer-items > span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 10px;
+  border: 1px solid rgba(0, 250, 154, 0.16);
+  border-radius: 13px;
+  background: rgba(0, 250, 154, 0.055);
+  color: var(--vt-text, #f5f1ff);
+  font-weight: 850;
+}
+
+.vt-room-offer-items button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+  border-radius: 999px;
+  color: var(--vt-text, #f5f1ff);
+  background: rgba(255, 93, 117, 0.14);
+  border: 1px solid rgba(255, 93, 117, 0.26);
+  box-shadow: none;
+}
+
+.vt-room-offer-items button:disabled,
+.vt-room-add-placeholder:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none !important;
+}
+
+.vt-room-add-placeholder {
+  justify-self: start;
+}
+
 .vt-room-offer-actions {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -115,7 +158,7 @@
 
 .vt-room-value-summary {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
 }
 
