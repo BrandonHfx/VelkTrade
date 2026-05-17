@@ -50,6 +50,7 @@ export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
   const activity = Array.isArray(room?.activity) ? room.activity : Array.isArray(room?.events) ? room.events : [];
   const visibleActivity = [...activity, ...localActivity];
   const draftIcValue = parseIc(draftIc);
+  const tradeState = confirmed ? 'Confirmed in-game' : accepted ? 'Accepted locally' : offerLocked ? 'Locked for review' : draftIcValue > 0 ? 'Draft with IC' : 'Empty draft';
 
   function addLocalActivity(message) {
     setLocalActivity(items => [...items.slice(-5), { id: `${Date.now()}-${items.length}`, message }]);
@@ -68,11 +69,12 @@ export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
 
   async function copySummary() {
     if (!activeRoomId) return;
-    const summary = `VelkTrade Room ${activeRoomId}\n${activeRoomUrl}\n\nJoin this live trade room to review items, IC, offer locks, and in-game confirmation.`;
+    const summary = `VelkTrade Room ${activeRoomId}\n${activeRoomUrl}\n\nYour IC draft: ${formatIc(draftIc)}\nTrade state: ${tradeState}\nParticipants: ${participants.length || 1}/2\n\nUse this room to review items, IC, offer locks, and in-game confirmation.`;
     try {
       await navigator.clipboard.writeText(summary);
       setSummaryCopied(true);
       window.setTimeout(() => setSummaryCopied(false), 1400);
+      addLocalActivity('Trade summary copied.');
     } catch {
       window.prompt('Copy room summary:', summary);
     }
@@ -178,7 +180,7 @@ export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
       <div className="vt-room-value-summary">
         <span><strong>{formatIc(draftIc)}</strong><em>Your visible IC draft</em></span>
         <span><strong>Pending</strong><em>Their visible IC draft</em></span>
-        <span><strong>{confirmed ? 'Confirmed in-game' : accepted ? 'Accepted locally' : offerLocked ? 'Locked for review' : draftIcValue > 0 ? 'Ready to review' : 'Empty offer'}</strong><em>Offer warning</em></span>
+        <span><strong>{tradeState}</strong><em>Offer warning</em></span>
       </div>
 
       <div className="vt-room-checklist">
