@@ -135,6 +135,10 @@ function userIsAdmin(user) {
   );
 }
 
+async function toggleBuyRequest() {
+  return null;
+}
+
 export default function App() {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 2 } }),
