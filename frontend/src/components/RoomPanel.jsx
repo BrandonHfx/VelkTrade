@@ -19,6 +19,12 @@ function playerStatus(player) {
   return 'Online';
 }
 
+function activityText(entry) {
+  if (!entry) return 'Room activity updated.';
+  if (typeof entry === 'string') return entry;
+  return entry.message || entry.text || entry.label || entry.type || 'Room activity updated.';
+}
+
 export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
   const [joinId, setJoinId] = useState('');
   const [copied, setCopied] = useState(false);
@@ -26,6 +32,7 @@ export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
   const activeRoomId = room?.roomId || room?.id || '';
   const activeRoomUrl = useMemo(() => roomUrl(activeRoomId), [activeRoomId]);
   const participants = Array.isArray(room?.players) ? room.players : Array.isArray(room?.users) ? room.users : [];
+  const activity = Array.isArray(room?.activity) ? room.activity : Array.isArray(room?.events) ? room.events : [];
 
   async function copyRoom() {
     if (!activeRoomUrl) return;
@@ -105,6 +112,13 @@ export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
         <span><strong>1</strong><em>Add items or IC to the offer.</em></span>
         <span><strong>2</strong><em>Both players review and accept.</em></span>
         <span><strong>3</strong><em>Confirm the trade in-game.</em></span>
+      </div>
+
+      <div className="vt-room-activity-feed">
+        <h3>Room Activity</h3>
+        {(activity.length ? activity.slice(-4) : ['Room created or ready.', 'Waiting for offer changes.', 'Acceptance and confirmation events will appear here.']).map((entry, index) => (
+          <span key={entry?.id || index}>{activityText(entry)}</span>
+        ))}
       </div>
 
       <div className="vt-room-actions">
