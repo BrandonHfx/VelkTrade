@@ -27,6 +27,7 @@ import './buy-offer-v2.css';
 import './dashboard-trade-badge.css';
 import './public-bazaar-route.css';
 import './modern-font.css';
+import './velktrade-theme.css';
 import './trade-click-hotfix.js';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
