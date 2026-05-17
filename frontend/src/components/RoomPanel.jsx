@@ -83,7 +83,8 @@ export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
   }
 
   function addPlaceholderItem() {
-    const nextItem = { id: `placeholder-${Date.now()}`, title: `Item placeholder ${offerItems.length + 1}` };
+    const nextNumber = offerItems.length + 1;
+    const nextItem = { id: `placeholder-${Date.now()}`, title: `Manual offer item ${nextNumber}` };
     setOfferItems(items => [...items, nextItem]);
     addLocalActivity(`${nextItem.title} added to local offer.`);
   }
@@ -205,7 +206,7 @@ export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
           <header><strong>Your Offer</strong><span>{confirmed ? 'Confirmed' : accepted ? 'Accepted' : offerLocked ? 'Locked' : draftIcValue > 0 || offerItems.length > 0 ? 'Has Offer' : 'Draft'}</span></header>
           <label className="vt-room-ic-input"><span>IC Amount</span><input value={draftIc} onChange={event => setDraftIc(event.target.value)} placeholder="0 IC" inputMode="numeric" disabled={offerLocked} /></label>
           {offerItems.length > 0 ? <div className="vt-room-offer-items">{offerItems.map(item => <span key={item.id}>{item.title}<button type="button" onClick={() => removeOfferItem(item.id)} disabled={offerLocked}>×</button></span>)}</div> : <div className="vt-room-offer-empty">Add items from inventory or include IC.</div>}
-          <button type="button" className="ghost vt-room-add-placeholder" onClick={addPlaceholderItem} disabled={offerLocked}>Add Placeholder Item</button>
+          <button type="button" className="ghost vt-room-add-placeholder" onClick={addPlaceholderItem} disabled={offerLocked}>Add Manual Item</button>
         </article>
         <article className="vt-room-offer-side">
           <header><strong>Their Offer</strong><span>Waiting</span></header>
