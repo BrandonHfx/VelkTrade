@@ -26,6 +26,7 @@ function optionalInstaller(path, label) {
 const routeInstallers = [
   ['public-bazaar-preview-routes', optionalInstaller('./public-bazaar-preview-routes', 'public-bazaar-preview-routes')],
   ['item-lock-routes', optionalInstaller('./item-lock-routes', 'item-lock-routes')],
+  ['item-escrow-compat-routes', optionalInstaller('./item-escrow-compat-routes', 'item-escrow-compat-routes')],
   ['buy-offer-audit-price-routes', optionalInstaller('./buy-offer-audit-price-routes', 'buy-offer-audit-price-routes')],
   ['trade-room-inbox-compat-routes', optionalInstaller('./trade-room-inbox-compat-routes', 'trade-room-inbox-compat-routes')],
   ['bazaar-watchlist-filter-routes', optionalInstaller('./bazaar-watchlist-filter-routes', 'bazaar-watchlist-filter-routes')],
@@ -37,7 +38,8 @@ const routeInstallers = [
   ['developer-maintenance-routes', optionalInstaller('./developer-maintenance-routes', 'developer-maintenance-routes')],
   ['notification-preference-routes', optionalInstaller('./notification-preference-routes', 'notification-preference-routes')],
   ['notification-feed-routes', optionalInstaller('./notification-feed-routes', 'notification-feed-routes')],
-  ['admin-verify-compat-routes', optionalInstaller('./admin-verify-compat-routes', 'admin-verify-compat-routes')]
+  ['admin-verify-compat-routes', optionalInstaller('./admin-verify-compat-routes', 'admin-verify-compat-routes')],
+  ['admin-user-role-compat-routes', optionalInstaller('./admin-user-role-compat-routes', 'admin-user-role-compat-routes')]
 ].filter(([, installer]) => typeof installer === 'function');
 
 const DELETE_PATHS = new Set([
