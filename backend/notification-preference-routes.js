@@ -24,16 +24,37 @@ function installNotificationPreferenceRoutes({ app, authMiddleware }) {
 
   const defaults = {
     trades: true,
+    offlineTrades: true,
+    counters: true,
     buyOffers: true,
     roomInvites: true,
+    inviteResponses: true,
+    declines: true,
     onlineUsers: true,
     bazaarWatchlist: true,
+    bazaarVerified: true,
+    auctions: true,
+    auctionBids: true,
+    auctionOutbid: true,
+    auctionEnding: true,
+    escrow: true,
+    tradePending: true,
+    priceChanges: true,
+    itemInterest: true,
     admin: true,
+    system: true,
+    security: true,
     sound: true,
+    toastNotifications: true,
+    sidebarNotifications: true,
+    browserNotifications: false,
     volume: 0.6,
+    soundVolume: 0.6,
     flashTitle: true,
+    flashTab: true,
     verifiedOnly: false,
     allowUnverified: false,
+    allowUnverifiedNotifications: false,
     unverifiedUsers: false
   };
 
@@ -58,17 +79,31 @@ function installNotificationPreferenceRoutes({ app, authMiddleware }) {
     }
   }
 
+  function normalizePrefs(value = {}) {
+    const next = { ...defaults, ...value };
+    next.soundVolume = Number(next.soundVolume ?? next.volume ?? defaults.soundVolume);
+    next.volume = next.soundVolume;
+    next.flashTab = Boolean(next.flashTab ?? next.flashTitle);
+    next.flashTitle = next.flashTab;
+    next.allowUnverifiedNotifications = Boolean(next.allowUnverifiedNotifications ?? next.allowUnverified ?? next.unverifiedUsers);
+    next.allowUnverified = next.allowUnverifiedNotifications;
+    next.unverifiedUsers = next.allowUnverifiedNotifications;
+    next.offlineTrades = Boolean(next.offlineTrades ?? next.trades);
+    next.trades = next.offlineTrades;
+    return next;
+  }
+
   async function readPrefs(req, res) {
     try {
       await ensureTable();
       const uid = userId(req);
-      if (!uid) return res.json({ ok: true, preferences: defaults, defaults, guest: true });
+      if (!uid) return res.json({ ok: true, preferences: normalizePrefs(), defaults: normalizePrefs(), guest: true });
       const row = await get('SELECT preferences FROM notification_preferences WHERE user_id = ?', [uid]).catch(() => null);
-      const preferences = { ...defaults, ...parsePreferences(row?.preferences) };
-      res.json({ ok: true, preferences, defaults });
+      const preferences = normalizePrefs(parsePreferences(row?.preferences));
+      res.json({ ok: true, preferences, defaults: normalizePrefs() });
     } catch (error) {
       console.error('read notification preferences failed:', error);
-      res.json({ ok: true, preferences: defaults, defaults, fallback: true });
+      res.json({ ok: true, preferences: normalizePrefs(), defaults: normalizePrefs(), fallback: true });
     }
   }
 
@@ -77,7 +112,7 @@ function installNotificationPreferenceRoutes({ app, authMiddleware }) {
       await ensureTable();
       const uid = userId(req);
       if (!uid) return res.status(401).json({ error: 'Not authenticated' });
-      const next = { ...defaults, ...(req.body?.preferences || req.body || {}) };
+      const next = normalizePrefs(req.body?.preferences || req.body || {});
       await run(`
         INSERT INTO notification_preferences (user_id, preferences, updated_at)
         VALUES (?, ?, NOW())
