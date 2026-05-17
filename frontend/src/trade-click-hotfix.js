@@ -19,6 +19,16 @@ function liveTradeActive() {
   return Boolean(document.querySelector('.trade-board,.vt-live-trade-board,.room-info-card'));
 }
 
+function cleanupMovedRoomInfo() {
+  if (liveTradeActive()) return;
+  document.querySelectorAll('.vt-live-room-topbar-meta,.vt-live-room-topbar-controls').forEach(node => node.remove());
+  document.querySelectorAll('[data-vt-trade-add-card="true"]').forEach(card => {
+    delete card.dataset.vtTradeAddCard;
+    delete card.dataset.noItemPopup;
+    card.removeAttribute('aria-label');
+  });
+}
+
 function closestTradeInventoryPanel(card) {
   let node = card;
   while (node && node !== document.body) {
@@ -48,6 +58,8 @@ function moveRoomInfoIntoTopbar() {
   const topbar = document.querySelector('.topbar');
   if (!roomCard || !topbar || roomCard.dataset.vtMovedToTopbar === 'true') return;
 
+  document.querySelectorAll('.vt-live-room-topbar-meta,.vt-live-room-topbar-controls').forEach(node => node.remove());
+
   const summary = document.createElement('div');
   summary.className = 'vt-live-room-topbar-meta';
   const roomId = text(roomCard.querySelector('p strong')?.textContent) || 'Not in a room';
@@ -68,7 +80,10 @@ function moveRoomInfoIntoTopbar() {
 }
 
 function markLiveTradeInventoryCards() {
-  if (!liveTradeActive()) return;
+  if (!liveTradeActive()) {
+    cleanupMovedRoomInfo();
+    return;
+  }
   moveRoomInfoIntoTopbar();
   document.querySelectorAll('.inventory-card-section .vt-unified-item-card,.inventory-card-section .item-card').forEach(card => {
     if (!isTradeInventoryCard(card)) return;
