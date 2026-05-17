@@ -6,11 +6,11 @@ export function createSocket() {
     auth: {
       token: getToken()
     },
-    transports: ['polling', 'websocket'],
-    upgrade: true,
+    transports: ['polling'],
+    upgrade: false,
     reconnection: true,
     reconnectionAttempts: Infinity,
     reconnectionDelay: 1000,
-    timeout: 12000
+    timeout: 15000
   });
 }
