@@ -27,6 +27,7 @@ import './folder-animations-clean.css';
 import './buy-offer-v2.css';
 import './dashboard-trade-badge.css';
 import './public-bazaar-route.css';
+import './notifications-modern.css';
 import './modern-font.css';
 import './velktrade-theme.css';
 import './trade-click-hotfix.js';
