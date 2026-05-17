@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { api } from '../api';
 
 const RANGE_OPTIONS = [
   { key: 'weekly', label: 'Weekly' },
@@ -10,346 +11,242 @@ const RANGE_OPTIONS = [
 const DASHBOARD_FAQ_KEY = 'velktrade:dashboard-faq-seen:v1';
 const OPEN_TRADE_COUNT_KEY = 'velktrade:open-trade-buy-offer-count:v1';
 
-function shortDate(value, range) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return 'Now';
-
-  if (range === 'yearly') {
-    return date.toLocaleDateString(undefined, { month: 'short', year: '2-digit' });
-  }
-
-  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+function formatNumber(value) {
+  const number = Number(value || 0);
+  return Number.isFinite(number) ? number.toLocaleString() : '0';
 }
 
-function getRangeStart(range, now = new Date()) {
-  const start = new Date(now);
-
-  if (range === 'weekly') {
-    start.setDate(now.getDate() - 7);
-  } else if (range === 'monthly') {
-    start.setMonth(now.getMonth() - 1);
-  } else if (range === 'ytd') {
-    start.setMonth(0, 1);
-    start.setHours(0, 0, 0, 0);
-  } else {
-    start.setFullYear(now.getFullYear() - 1);
-  }
-
-  return start;
+function formatIc(value) {
+  const number = Number(value || 0);
+  if (!Number.isFinite(number) || number <= 0) return '0 IC';
+  if (number >= 1000000) return `${(number / 1000000).toFixed(number >= 10000000 ? 0 : 1)}M IC`;
+  if (number >= 1000) return `${(number / 1000).toFixed(number >= 10000 ? 0 : 1)}K IC`;
+  return `${Math.round(number).toLocaleString()} IC`;
 }
 
-function getTradeNetForUser(trade, userId) {
-  const fromCount = Array.isArray(trade.fromItems) ? trade.fromItems.length : 0;
-  const toCount = Array.isArray(trade.toItems) ? trade.toItems.length : 0;
+function parseIc(value) {
+  const number = Number(String(value || '').replace(/[^\d.]/g, ''));
+  return Number.isFinite(number) ? number : 0;
+}
 
-  if (Number(trade.fromUser) === Number(userId)) {
-    return {
-      inventoryDelta: toCount - fromCount,
-      tradedCount: fromCount + toCount
-    };
-  }
+function fallbackSeries(range, inventory = [], trades = []) {
+  const labelsByRange = {
+    weekly: ['7d', '5d', '3d', '1d', 'Now'],
+    monthly: ['4w', '3w', '2w', '1w', 'Now'],
+    ytd: ['Jan', 'Q2', 'Q3', 'Q4', 'Now'],
+    yearly: ['12m', '9m', '6m', '3m', 'Now']
+  };
+  const completed = (trades || []).filter(trade => ['completed', 'confirmed'].includes(String(trade.status || '').toLowerCase())).length;
+  const activeListings = (inventory || []).filter(item => String(item.price || '').trim()).length;
+  return (labelsByRange[range] || labelsByRange.monthly).map((label, index) => ({
+    label,
+    listings: Math.max(0, Math.round((activeListings / 5) * (index + 1))),
+    sales: Math.max(0, Math.round((completed / 5) * (index + 1))),
+    activeUsers: 0
+  }));
+}
 
-  if (Number(trade.toUser) === Number(userId)) {
-    return {
-      inventoryDelta: fromCount - toCount,
-      tradedCount: fromCount + toCount
-    };
-  }
-
+function buildFallbackMetrics({ inventory, trades, range }) {
+  const listed = (inventory || []).filter(item => String(item.price || '').trim());
+  const completed = (trades || []).filter(trade => ['completed', 'confirmed'].includes(String(trade.status || '').toLowerCase()));
+  const totalValue = listed.reduce((sum, item) => sum + parseIc(item.price), 0);
   return {
-    inventoryDelta: 0,
-    tradedCount: 0
+    ok: true,
+    range,
+    summary: {
+      activeListings: listed.length,
+      recentListings: listed.length,
+      recentSales: completed.length,
+      verifiedListings: 0,
+      onlineNow: 0,
+      totalBazaarValue: totalValue
+    },
+    series: fallbackSeries(range, inventory, trades),
+    topListings: listed.slice(0, 5).map(item => ({
+      id: item.id,
+      title: item.title || item.name || 'Untitled item',
+      image: item.image || item.imageUrl || '',
+      price: item.price || '',
+      ownerUsername: '',
+      ownerVerified: false
+    }))
   };
 }
 
-function buildFiveBuckets(range) {
-  const now = new Date();
-  const start = getRangeStart(range, now);
-  const startMs = start.getTime();
-  const endMs = now.getTime();
-  const step = (endMs - startMs) / 4;
-
-  return Array.from({ length: 5 }, (_, index) => {
-    const date = new Date(startMs + step * index);
-
-    return {
-      date,
-      label: shortDate(date, range),
-      inventoryDelta: 0,
-      tradedCount: 0
-    };
-  });
-}
-
-function buildChartPoints({ inventory, trades, user, range }) {
-  const now = new Date();
-  const start = getRangeStart(range, now);
-  const buckets = buildFiveBuckets(range);
-
-  const completedTrades = [...(trades || [])]
-    .filter(trade => trade.status === 'completed')
-    .sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0));
-
-  const currentInventoryCount = inventory.length;
-
-  const totalInventoryDeltaAllTime = completedTrades.reduce((sum, trade) => {
-    return sum + getTradeNetForUser(trade, user.id).inventoryDelta;
-  }, 0);
-
-  const inventoryBeforeAllCompleted = Math.max(0, currentInventoryCount - totalInventoryDeltaAllTime);
-
-  const tradesBeforeRange = completedTrades.filter(trade => {
-    const date = new Date(trade.createdAt || 0);
-    return !Number.isNaN(date.getTime()) && date < start;
-  });
-
-  let inventoryAtRangeStart = inventoryBeforeAllCompleted;
-
-  tradesBeforeRange.forEach(trade => {
-    inventoryAtRangeStart = Math.max(
-      0,
-      inventoryAtRangeStart + getTradeNetForUser(trade, user.id).inventoryDelta
-    );
-  });
-
-  const tradesInRange = completedTrades.filter(trade => {
-    const date = new Date(trade.createdAt || 0);
-    return !Number.isNaN(date.getTime()) && date >= start && date <= now;
-  });
-
-  const startMs = start.getTime();
-  const endMs = now.getTime();
-  const step = Math.max(1, (endMs - startMs) / 4);
-
-  tradesInRange.forEach(trade => {
-    const date = new Date(trade.createdAt || 0);
-    const bucketIndex = Math.min(4, Math.max(0, Math.round((date.getTime() - startMs) / step)));
-    const delta = getTradeNetForUser(trade, user.id);
-
-    buckets[bucketIndex].inventoryDelta += delta.inventoryDelta;
-    buckets[bucketIndex].tradedCount += delta.tradedCount;
-  });
-
-  let runningInventory = inventoryAtRangeStart;
-  let runningTraded = 0;
-
-  return buckets.map((bucket, index) => {
-    runningInventory = Math.max(0, runningInventory + bucket.inventoryDelta);
-    runningTraded += bucket.tradedCount;
-
-    return {
-      ...bucket,
-      index,
-      inventoryCount: runningInventory,
-      tradedCount: runningTraded
-    };
-  });
-}
-
-function StatLineChart({ inventory, trades, user }) {
-  const [range, setRange] = useState('monthly');
-  const [hoveredPoint, setHoveredPoint] = useState(null);
-
-  const points = useMemo(
-    () => buildChartPoints({ inventory, trades, user, range }),
-    [inventory, trades, user, range]
-  );
-
-  const max = Math.max(
-    1,
-    ...points.map(point => point.inventoryCount),
-    ...points.map(point => point.tradedCount)
-  );
-
-  const width = 520;
-  const height = 280;
-  const padX = 48;
-  const padTop = 28;
-  const padBottom = 58;
-  const chartWidth = width - padX * 2;
-  const chartHeight = height - padTop - padBottom;
-
-  function xFor(index) {
-    return padX + (index / 4) * chartWidth;
-  }
-
-  function yFor(value) {
-    return padTop + chartHeight - (value / max) * chartHeight;
-  }
-
-  function lineFor(key) {
-    return points.map((point, index) => `${xFor(index)},${yFor(point[key])}`).join(' ');
-  }
+function DashboardStatCards({ metrics, inventory, trades }) {
+  const summary = metrics?.summary || {};
+  const ownedItems = inventory?.length || 0;
+  const openTrades = (trades || []).filter(trade => ['pending', 'accepted', 'countered'].includes(String(trade.status || '').toLowerCase())).length;
+  const cards = [
+    { label: 'Bazaar listings', value: formatNumber(summary.activeListings), detail: `${formatNumber(summary.recentListings)} new in range`, tone: 'mint' },
+    { label: 'Bazaar value', value: formatIc(summary.totalBazaarValue), detail: 'Estimated listed IC', tone: 'gold' },
+    { label: 'Sales activity', value: formatNumber(summary.recentSales), detail: 'Completed trades in range', tone: 'violet' },
+    { label: 'Active users', value: formatNumber(summary.onlineNow), detail: 'Seen recently', tone: 'blue' },
+    { label: 'Your inventory', value: formatNumber(ownedItems), detail: `${formatNumber(openTrades)} open trade states`, tone: 'rose' }
+  ];
 
   return (
-    <section className="card chart-card">
-      <div className="panel-title-row chart-title-row">
-        <div>
-          <h3>Inventory & Trades Over Time</h3>
-          <p className="muted">Five points across the selected period.</p>
-        </div>
+    <div className="dashboard-kpi-grid">
+      {cards.map(card => (
+        <article className={`dashboard-kpi-card tone-${card.tone}`} key={card.label}>
+          <span>{card.label}</span>
+          <strong>{card.value}</strong>
+          <small>{card.detail}</small>
+        </article>
+      ))}
+    </div>
+  );
+}
 
-        <div className="segmented-control compact chart-range-tabs">
+function MiniBarChart({ title, subtitle, data, keys, legend }) {
+  const max = Math.max(1, ...data.flatMap(point => keys.map(key => Number(point[key] || 0))));
+  return (
+    <section className="card vt-dashboard-card vt-infographic-card">
+      <div className="vt-card-heading">
+        <div>
+          <h3>{title}</h3>
+          <p className="muted">{subtitle}</p>
+        </div>
+      </div>
+      <div className="vt-bar-chart" role="img" aria-label={title}>
+        {data.map((point, index) => (
+          <div className="vt-bar-group" key={`${point.label}-${index}`}>
+            <div className="vt-bar-stack">
+              {keys.map(key => {
+                const value = Number(point[key] || 0);
+                const height = Math.max(4, Math.round((value / max) * 100));
+                return <span className={`vt-bar vt-bar-${key}`} style={{ height: `${height}%` }} title={`${legend[key] || key}: ${value}`} key={key} />;
+              })}
+            </div>
+            <small>{point.label}</small>
+          </div>
+        ))}
+      </div>
+      <div className="vt-chart-legend">
+        {keys.map(key => <span key={key}><i className={`legend-dot vt-dot-${key}`} /> {legend[key] || key}</span>)}
+      </div>
+    </section>
+  );
+}
+
+function ActiveUsersTrend({ data }) {
+  const max = Math.max(1, ...data.map(point => Number(point.activeUsers || 0)));
+  const points = data.map((point, index) => {
+    const x = 8 + (index / Math.max(1, data.length - 1)) * 84;
+    const y = 86 - (Number(point.activeUsers || 0) / max) * 68;
+    return { ...point, x, y };
+  });
+  const line = points.map(point => `${point.x},${point.y}`).join(' ');
+  const area = `8,92 ${line} 92,92`;
+
+  return (
+    <section className="card vt-dashboard-card vt-active-users-card">
+      <div className="vt-card-heading">
+        <div>
+          <h3>Active Users Over Time</h3>
+          <p className="muted">User activity trend for the selected range.</p>
+        </div>
+      </div>
+      <svg className="vt-sparkline" viewBox="0 0 100 100" role="img" aria-label="Active users over time">
+        <polygon className="vt-sparkline-area" points={area} />
+        <polyline className="vt-sparkline-line" points={line} />
+        {points.map((point, index) => (
+          <g key={`${point.label}-${index}`}>
+            <circle className="vt-sparkline-point" cx={point.x} cy={point.y} r="2.8" />
+            <text className="vt-sparkline-label" x={point.x} y="98" textAnchor="middle">{point.label}</text>
+          </g>
+        ))}
+      </svg>
+      <div className="vt-user-trend-summary">
+        <strong>{formatNumber(points.at(-1)?.activeUsers || 0)}</strong>
+        <span>latest active users</span>
+      </div>
+    </section>
+  );
+}
+
+function TopBazaarListings({ items, onNavigate }) {
+  return (
+    <section className="card vt-dashboard-card vt-top-listings-card">
+      <div className="vt-card-heading">
+        <div>
+          <h3>Bazaar Items Currently For Sale</h3>
+          <p className="muted">Newest active listings across VelkTrade.</p>
+        </div>
+        <button type="button" className="ghost vt-card-action" onClick={() => onNavigate('bazaar')}>Open Bazaar</button>
+      </div>
+      <div className="vt-listing-strip">
+        {(items || []).length ? items.map(item => (
+          <article className="vt-listing-mini-card" key={item.id || item.title}>
+            <div className="vt-listing-thumb">{item.image ? <img src={item.image} alt={item.title || 'Bazaar item'} /> : <span>?</span>}</div>
+            <div>
+              <strong>{item.title || 'Untitled item'}</strong>
+              <span>{item.price || 'No price'}</span>
+              <small>{item.ownerVerified ? '✓ Verified seller' : item.ownerUsername ? 'Seller listed' : 'Public listing'}</small>
+            </div>
+          </article>
+        )) : <p className="muted">No Bazaar listings found yet.</p>}
+      </div>
+    </section>
+  );
+}
+
+function DashboardInsights({ inventory, trades, user, onNavigate }) {
+  const [range, setRange] = useState('monthly');
+  const [metrics, setMetrics] = useState(() => buildFallbackMetrics({ inventory, trades, range }));
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    api(`/api/dashboard/metrics?range=${encodeURIComponent(range)}`)
+      .then(data => {
+        if (!cancelled) setMetrics(data);
+      })
+      .catch(() => {
+        if (!cancelled) setMetrics(buildFallbackMetrics({ inventory, trades, range }));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [range, inventory, trades]);
+
+  const series = metrics?.series?.length ? metrics.series : fallbackSeries(range, inventory, trades);
+
+  return (
+    <div className="dashboard-insights-panel">
+      <div className="dashboard-insights-header">
+        <div>
+          <p className="dashboard-kicker">Market Overview</p>
+          <h2>VelkTrade Activity</h2>
+          <p className="muted">Bazaar listings, sales movement, and active-user trends.</p>
+        </div>
+        <div className="segmented-control compact chart-range-tabs vt-range-tabs">
           {RANGE_OPTIONS.map(option => (
-            <button
-              type="button"
-              key={option.key}
-              className={range === option.key ? 'active' : ''}
-              onClick={() => {
-                setRange(option.key);
-                setHoveredPoint(null);
-              }}
-            >
+            <button type="button" key={option.key} className={range === option.key ? 'active' : ''} onClick={() => setRange(option.key)}>
               {option.label}
             </button>
           ))}
         </div>
       </div>
 
-      <div className="chart-hover-wrap">
-        <svg
-          className="line-chart dashboard-time-chart"
-          viewBox={`0 0 ${width} ${height}`}
-          role="img"
-          aria-label="Inventory and traded items over time"
-          onMouseLeave={() => setHoveredPoint(null)}
-        >
-          <line className="chart-axis" x1={padX} y1={height - padBottom} x2={width - padX} y2={height - padBottom} />
-          <line className="chart-axis" x1={padX} y1={padTop} x2={padX} y2={height - padBottom} />
+      {loading && <p className="muted dashboard-loading-note">Refreshing market metrics...</p>}
+      <DashboardStatCards metrics={metrics} inventory={inventory} trades={trades} />
 
-          {[0, 0.25, 0.5, 0.75, 1].map(mark => {
-            const y = padTop + chartHeight - mark * chartHeight;
-            const label = Math.round(mark * max);
-
-            return (
-              <g key={mark}>
-                <line className="chart-grid-line" x1={padX} y1={y} x2={width - padX} y2={y} />
-                <text className="chart-y-label" x="8" y={y + 4}>{label}</text>
-              </g>
-            );
-          })}
-
-          <polyline className="line-inventory" points={lineFor('inventoryCount')} />
-          <polyline className="line-traded" points={lineFor('tradedCount')} />
-
-          {points.map((point, index) => {
-            const x = xFor(index);
-            const inventoryY = yFor(point.inventoryCount);
-            const tradedY = yFor(point.tradedCount);
-            const isHovered = hoveredPoint?.index === index;
-
-            return (
-              <g key={`${point.label}-${index}`}>
-                {isHovered && (
-                  <line className="chart-hover-line" x1={x} y1={padTop} x2={x} y2={height - padBottom} />
-                )}
-
-                <circle
-                  className={`point-inventory ${isHovered ? 'hovered' : ''}`}
-                  cx={x}
-                  cy={inventoryY}
-                  r={isHovered ? '6' : '4.5'}
-                  onMouseEnter={() => setHoveredPoint(point)}
-                />
-                <circle
-                  className={`point-traded ${isHovered ? 'hovered' : ''}`}
-                  cx={x}
-                  cy={tradedY}
-                  r={isHovered ? '6' : '4.5'}
-                  onMouseEnter={() => setHoveredPoint(point)}
-                />
-
-                <rect
-                  className="chart-hover-target"
-                  x={x - chartWidth / 10}
-                  y={padTop}
-                  width={chartWidth / 5}
-                  height={chartHeight}
-                  onMouseEnter={() => setHoveredPoint(point)}
-                />
-
-                <text className="chart-label" x={x - 18} y={height - 20}>{point.label}</text>
-              </g>
-            );
-          })}
-        </svg>
-
-        {hoveredPoint && (
-          <div className="chart-tooltip">
-            <strong>{hoveredPoint.label}</strong>
-            <span><i className="legend-dot inventory-dot" /> Inventory: {hoveredPoint.inventoryCount}</span>
-            <span><i className="legend-dot traded-dot" /> Traded: {hoveredPoint.tradedCount}</span>
-          </div>
-        )}
+      <div className="dashboard-infographic-grid">
+        <MiniBarChart
+          title="Bazaar Items & Sales Over Time"
+          subtitle="New listings compared against completed sales."
+          data={series}
+          keys={['listings', 'sales']}
+          legend={{ listings: 'Listings', sales: 'Sales' }}
+        />
+        <ActiveUsersTrend data={series} />
       </div>
 
-      <div className="chart-legend horizontal-legend">
-        <span><i className="legend-dot inventory-dot" /> Inventory over time</span>
-        <span><i className="legend-dot traded-dot" /> Traded items over time</span>
-      </div>
-    </section>
-  );
-}
-
-function TradesPieChart({ trades }) {
-  const [hovered, setHovered] = useState(null);
-
-  const counts = useMemo(() => {
-    const accepted = trades.filter(trade => trade.status === 'accepted').length;
-    const completed = trades.filter(trade => trade.status === 'completed').length;
-    const declined = trades.filter(trade => trade.status === 'declined').length;
-
-    return [
-      { key: 'accepted', label: 'Accepted', value: accepted, className: 'pie-accepted' },
-      { key: 'completed', label: 'Completed', value: completed, className: 'pie-completed' },
-      { key: 'declined', label: 'Declined', value: declined, className: 'pie-declined' }
-    ];
-  }, [trades]);
-
-  const rawTotal = counts.reduce((sum, item) => sum + item.value, 0);
-  const total = Math.max(1, rawTotal);
-  let offset = 25;
-
-  return (
-    <section className="card chart-card">
-      <h3>Trade Status</h3>
-
-      <div className="pie-wrap">
-        <svg className="pie-chart" viewBox="0 0 42 42" role="img" aria-label="Trade status chart">
-          {counts.map(item => {
-            const length = rawTotal === 0 ? 100 / counts.length : (item.value / total) * 100;
-            const dash = `${length} ${100 - length}`;
-            const currentOffset = offset;
-            offset -= length;
-
-            return (
-              <circle
-                key={item.key}
-                className={`pie-slice ${item.className} ${hovered === item.key ? 'hovered' : ''} ${hovered && hovered !== item.key ? 'dimmed' : ''}`}
-                cx="21"
-                cy="21"
-                r="15.915"
-                strokeDasharray={dash}
-                strokeDashoffset={currentOffset}
-                onMouseEnter={() => setHovered(item.key)}
-                onMouseLeave={() => setHovered(null)}
-              />
-            );
-          })}
-        </svg>
-
-        <div className="pie-center">
-          <strong>{hovered ? counts.find(item => item.key === hovered)?.value ?? 0 : trades.length}</strong>
-          <span>{hovered ? counts.find(item => item.key === hovered)?.label : 'Trades'}</span>
-        </div>
-      </div>
-
-      <div className="chart-legend">
-        {counts.map(item => (
-          <span key={item.key}>{item.label}: {item.value}</span>
-        ))}
-      </div>
-    </section>
+      <TopBazaarListings items={metrics?.topListings || []} onNavigate={onNavigate} />
+    </div>
   );
 }
 
@@ -367,38 +264,14 @@ function DashboardFaqModal({ onClose }) {
         </div>
 
         <div className="dashboard-faq-grid">
-          <article>
-            <h3>My Inventory</h3>
-            <p>Add your items, organize folders, set Bazaar prices, lock items, use bulk tools, and manage notes/cleanup options.</p>
-          </article>
-          <article>
-            <h3>Trades</h3>
-            <p>View incoming/outgoing trade offers, buy offers, counters, accepted trades, completed trades, declined trades, and trade history.</p>
-          </article>
-          <article>
-            <h3>Bazaar</h3>
-            <p>Browse listed items, save filters, use the watchlist, mark interest, and access verified-user auctions with bids and buyouts.</p>
-          </article>
-          <article>
-            <h3>Create Room</h3>
-            <p>Starts a live trade room you can share with another player for real-time trading.</p>
-          </article>
-          <article>
-            <h3>Join Room</h3>
-            <p>Enter a room code from another player to join their live trade room.</p>
-          </article>
-          <article>
-            <h3>View Player Inventory</h3>
-            <p>Open another player's public profile and inventory by username.</p>
-          </article>
-          <article>
-            <h3>Make Offline Trade Offer</h3>
-            <p>Send a trade offer to another player without needing both players online at the same time.</p>
-          </article>
-          <article>
-            <h3>Admin Panel</h3>
-            <p>Visible only to admins/developers. Used for moderation, user controls, audit logs, verified status, and maintenance actions.</p>
-          </article>
+          <article><h3>My Inventory</h3><p>Add items, organize folders, set Bazaar prices, lock items, and manage notes/cleanup options.</p></article>
+          <article><h3>Trades</h3><p>View offers, buy offers, counters, accepted trades, completed trades, declined trades, and history.</p></article>
+          <article><h3>Bazaar</h3><p>Browse listed items, saved filters, watchlists, interest, verified-user auctions, bids, and buyouts.</p></article>
+          <article><h3>Create Room</h3><p>Starts a live trade room you can share with another player for real-time trading.</p></article>
+          <article><h3>Join Room</h3><p>Enter a room code from another player to join their live trade room.</p></article>
+          <article><h3>View Player Inventory</h3><p>Open another player's public profile and inventory by username.</p></article>
+          <article><h3>Make Offline Trade Offer</h3><p>Send a trade offer without needing both players online at the same time.</p></article>
+          <article><h3>Admin Panel</h3><p>Visible only to admins/developers for moderation, user controls, audit logs, verified status, and maintenance.</p></article>
         </div>
 
         <div className="dashboard-faq-verify-box">
@@ -406,9 +279,7 @@ function DashboardFaqModal({ onClose }) {
           <p>To get verified, copy your profile link and message Salt on Discord with that link. Verification unlocks verified-only features like auctions and improves trust on the Bazaar.</p>
         </div>
 
-        <div className="dashboard-faq-actions">
-          <button type="button" onClick={onClose}>Got it</button>
-        </div>
+        <div className="dashboard-faq-actions"><button type="button" onClick={onClose}>Got it</button></div>
       </section>
     </div>
   );
@@ -457,19 +328,15 @@ export default function Dashboard({
 
   function submitJoinRoom(event) {
     event.preventDefault();
-
     if (!roomId.trim()) return;
-
     onJoinRoom(roomId.trim());
     setRoomId('');
   }
 
   function submitViewInventory(event) {
     event.preventDefault();
-
     const cleanUsername = profileUsername.trim();
     if (!cleanUsername) return;
-
     const base = import.meta.env.BASE_URL || '/';
     const cleanBase = base.endsWith('/') ? base.slice(0, -1) : base;
     window.location.href = `${window.location.origin}${cleanBase}/user/${encodeURIComponent(cleanUsername)}`;
@@ -478,15 +345,13 @@ export default function Dashboard({
   const safeOpenTradeCount = Math.max(0, Number(openTradeCount) || 0);
 
   return (
-    <section className="dashboard-layout">
+    <section className="dashboard-layout vt-dashboard-refresh-layout">
       {showFaq && <DashboardFaqModal onClose={closeFaq} />}
-      <div className="charts-panel">
-        <StatLineChart inventory={inventory} trades={trades} user={user} />
-        <TradesPieChart trades={trades} />
-      </div>
+      <DashboardInsights inventory={inventory} trades={trades} user={user} onNavigate={onNavigate} />
 
-      <div className="dashboard-menu">
-        <div className="dashboard-welcome">
+      <div className="dashboard-menu vt-dashboard-menu-refresh">
+        <div className="dashboard-welcome vt-dashboard-welcome-card">
+          <p className="dashboard-kicker">Command Center</p>
           <h2>Welcome, {user.username}</h2>
           <p className="muted dashboard-subtitle-with-help">
             <span>Manage inventory, trades, rooms, and player profiles.</span>
@@ -494,61 +359,31 @@ export default function Dashboard({
           </p>
         </div>
 
-        <button className="dashboard-tile" onClick={() => onNavigate('inventory')}>
-          My Inventory
-        </button>
+        <button className="dashboard-tile" onClick={() => onNavigate('inventory')}><span>My Inventory</span><small>Items, folders, notes, prices</small></button>
 
-        <button
-          className={`dashboard-tile dashboard-trades-tile ${safeOpenTradeCount > 0 ? 'trade-alert-glow' : ''}`}
-          data-open-trade-count={safeOpenTradeCount}
-          onClick={() => onNavigate('trades')}
-          aria-label={safeOpenTradeCount > 0 ? `Trades, ${safeOpenTradeCount} open trade or buy offer${safeOpenTradeCount === 1 ? '' : 's'}` : 'Trades'}
-        >
+        <button className={`dashboard-tile dashboard-trades-tile ${safeOpenTradeCount > 0 ? 'trade-alert-glow' : ''}`} data-open-trade-count={safeOpenTradeCount} onClick={() => onNavigate('trades')} aria-label={safeOpenTradeCount > 0 ? `Trades, ${safeOpenTradeCount} open trade or buy offer${safeOpenTradeCount === 1 ? '' : 's'}` : 'Trades'}>
           <span className="dashboard-tile-label">Trades</span>
-          {safeOpenTradeCount > 0 && (
-            <span className="dashboard-trade-count-badge" title={`${safeOpenTradeCount} open trade/buy offer${safeOpenTradeCount === 1 ? '' : 's'}`}>
-              {safeOpenTradeCount}
-            </span>
-          )}
+          <small>Offers, counters, history</small>
+          {safeOpenTradeCount > 0 && <span className="dashboard-trade-count-badge" title={`${safeOpenTradeCount} open trade/buy offer${safeOpenTradeCount === 1 ? '' : 's'}`}>{safeOpenTradeCount}</span>}
         </button>
 
-        <button className="dashboard-tile" onClick={() => onNavigate('bazaar')}>
-          Bazaar
-        </button>
-
-        <button className="dashboard-tile" onClick={onCreateRoom}>
-          Create Room
-        </button>
+        <button className="dashboard-tile" onClick={() => onNavigate('bazaar')}><span>Bazaar</span><small>Listings, auctions, watchlists</small></button>
+        <button className="dashboard-tile" onClick={onCreateRoom}><span>Create Room</span><small>Start a live trade room</small></button>
 
         <form className="join-card" onSubmit={submitJoinRoom}>
           <h3>Join Room</h3>
-          <input
-            value={roomId}
-            onChange={event => setRoomId(event.target.value)}
-            placeholder="Enter room ID"
-          />
+          <input value={roomId} onChange={event => setRoomId(event.target.value)} placeholder="Enter room ID" />
           <button type="submit">Join Room</button>
         </form>
 
         <form className="join-card" onSubmit={submitViewInventory}>
           <h3>View Player Inventory</h3>
-          <input
-            value={profileUsername}
-            onChange={event => setProfileUsername(event.target.value)}
-            placeholder="Enter username"
-          />
+          <input value={profileUsername} onChange={event => setProfileUsername(event.target.value)} placeholder="Enter username" />
           <button type="submit">View Inventory</button>
         </form>
 
-        <button className="dashboard-tile offer-tile" onClick={() => onNavigate('offer')}>
-          Make Offline Trade Offer
-        </button>
-
-        {isAdmin && (
-          <button className="dashboard-tile" onClick={() => onNavigate('admin')}>
-            Admin Panel
-          </button>
-        )}
+        <button className="dashboard-tile offer-tile" onClick={() => onNavigate('offer')}><span>Make Offline Trade Offer</span><small>Send offers asynchronously</small></button>
+        {isAdmin && <button className="dashboard-tile" onClick={() => onNavigate('admin')}><span>Admin Panel</span><small>Moderation and maintenance</small></button>}
       </div>
     </section>
   );
