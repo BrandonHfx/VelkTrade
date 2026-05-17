@@ -1,0 +1,25 @@
+# VelkTrade Room Upgrade Notes
+
+- Two-column offer board: Your Offer and Their Offer.
+- IC amount controls inside each offer side.
+- Item add/remove interactions from inventory into the offer board.
+- Offer lock state with a clear both-accepted banner.
+- Final in-game confirmation checklist.
+- Pending item lock badges that link back to the trade.
+- Live activity feed for item, IC, accept, decline, and confirm events.
+- Participant cards with online, away, verified, admin, and developer indicators.
+- Mobile stacked room layout.
+- Trade value summary per side.
+- Empty-offer warning.
+- Copy trade summary action.
+- Price history mini-card per item.
+- Similar listings section.
+- Hot items based on interest and watch count.
+- Verified sellers filter.
+- Watchlist match badges.
+- Recently dropped price section.
+- Audit log detail drawer.
+- User timeline for trades, listings, resets, verification, and moderation.
+- Suspicious trade flagging.
+- Manual item lock and unlock reason field.
+- Admin note per user.
