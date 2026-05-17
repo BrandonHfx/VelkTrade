@@ -82,7 +82,8 @@ export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
 
   async function copySummary() {
     if (!activeRoomId) return;
-    const summary = `VelkTrade Room ${activeRoomId}\n${activeRoomUrl}\n\nYour IC draft: ${formatIc(draftIc)}\nTrade state: ${tradeState}\nParticipants: ${participants.length || 1}/2\n\nUse this room to review items, IC, offer locks, and in-game confirmation.`;
+    const itemLines = offerItems.length ? offerItems.map(item => `- ${item.title}`).join('\n') : '- No local items added yet';
+    const summary = `VelkTrade Room ${activeRoomId}\n${activeRoomUrl}\n\nYour IC draft: ${formatIc(draftIc)}\nYour items (${offerItems.length}):\n${itemLines}\nTrade state: ${tradeState}\nParticipants: ${participants.length || 1}/2\n\nUse this room to review items, IC, offer locks, and in-game confirmation.`;
     try {
       await navigator.clipboard.writeText(summary);
       setSummaryCopied(true);
