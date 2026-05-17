@@ -1,18 +1,28 @@
 import { useEffect, useMemo, useState } from 'react';
 
-const LOCAL_PREFS_KEY = 'velktrade:notification-preferences:v2';
+const LOCAL_PREFS_KEY = 'velktrade:notification-preferences:v3';
 
 const DEFAULT_PREFS = {
   counters: true,
   offlineTrades: true,
   buyOffers: true,
   auctions: true,
+  auctionBids: true,
+  auctionOutbid: true,
+  auctionEnding: true,
   bazaarVerified: true,
+  bazaarWatchlist: true,
+  itemInterest: true,
+  priceChanges: true,
   roomInvites: true,
+  inviteResponses: true,
   declines: true,
   escrow: true,
+  tradePending: true,
+  onlineUsers: true,
   admin: true,
   system: true,
+  security: true,
   allowUnverifiedNotifications: false,
   soundVolume: 0.55,
   flashTab: true,
@@ -20,6 +30,14 @@ const DEFAULT_PREFS = {
   toastNotifications: true,
   sidebarNotifications: true
 };
+
+const SETTING_GROUPS = [
+  { title: 'Delivery', keys: [['sidebarNotifications', 'Save in notification inbox'], ['toastNotifications', 'Show toast popups'], ['browserNotifications', 'Browser notifications'], ['flashTab', 'Flash tab title']] },
+  { title: 'Trades', keys: [['offlineTrades', 'Offline trade requests'], ['counters', 'Counter-offers'], ['roomInvites', 'Room invites'], ['inviteResponses', 'Invite responses'], ['declines', 'Declines'], ['escrow', 'Escrow updates'], ['tradePending', 'Trade pending locks']] },
+  { title: 'Bazaar', keys: [['buyOffers', 'Buy offers'], ['itemInterest', 'Item interest'], ['priceChanges', 'Price changes'], ['bazaarVerified', 'Verified Bazaar activity'], ['bazaarWatchlist', 'Watchlist matches']] },
+  { title: 'Auctions', keys: [['auctions', 'Auction activity'], ['auctionBids', 'New bids'], ['auctionOutbid', 'Outbid alerts'], ['auctionEnding', 'Auction ending alerts']] },
+  { title: 'System', keys: [['onlineUsers', 'Online user changes'], ['admin', 'Admin actions'], ['security', 'Security alerts'], ['system', 'System notices'], ['allowUnverifiedNotifications', 'Allow non-verified users']] }
+];
 
 function readLocalPrefs() {
   try {
@@ -52,14 +70,24 @@ function getPayload(notification) {
 function notificationCategory(notification) {
   const type = String(notification?.type || notification?.kind || '').toLowerCase();
   const title = String(notification?.title || '').toLowerCase();
+  if (type.includes('outbid')) return 'auctionOutbid';
+  if (type.includes('auction_ending')) return 'auctionEnding';
+  if (type.includes('bid')) return 'auctionBids';
   if (type.includes('auction') || title.includes('auction')) return 'auctions';
   if (type.includes('buy') || title.includes('buy offer')) return 'buyOffers';
+  if (type.includes('interest') || title.includes('interest')) return 'itemInterest';
+  if (type.includes('price') || title.includes('price')) return 'priceChanges';
+  if (type.includes('watchlist')) return 'bazaarWatchlist';
   if (type.includes('counter')) return 'counters';
+  if (type.includes('pending') || type.includes('lock')) return 'tradePending';
+  if (type.includes('escrow') || title.includes('escrow')) return 'escrow';
   if (type.includes('trade') || title.includes('trade')) return 'offlineTrades';
   if (type.includes('bazaar') || title.includes('bazaar')) return 'bazaarVerified';
+  if (type.includes('invite_response')) return 'inviteResponses';
   if (type.includes('invite') || title.includes('invite')) return 'roomInvites';
   if (type.includes('decline') || title.includes('decline')) return 'declines';
-  if (type.includes('escrow') || title.includes('escrow')) return 'escrow';
+  if (type.includes('online')) return 'onlineUsers';
+  if (type.includes('security')) return 'security';
   if (type.includes('admin') || title.includes('admin')) return 'admin';
   return 'system';
 }
@@ -70,6 +98,15 @@ function notificationAllowed(notification, prefs) {
   if (notification?.verifiedOnly && prefs.bazaarVerified === false) return false;
   if (notification?.fromVerified === false && prefs.allowUnverifiedNotifications === false) return false;
   return true;
+}
+
+function normalizePrefs(preferences) {
+  const next = { ...DEFAULT_PREFS, ...readLocalPrefs(), ...(preferences || {}) };
+  next.soundVolume = Number(next.soundVolume ?? next.volume ?? DEFAULT_PREFS.soundVolume);
+  next.flashTab = Boolean(next.flashTab ?? next.flashTitle);
+  next.allowUnverifiedNotifications = Boolean(next.allowUnverifiedNotifications ?? next.allowUnverified ?? next.unverifiedUsers);
+  next.offlineTrades = Boolean(next.offlineTrades ?? next.trades);
+  return next;
 }
 
 export default function Notifications({
@@ -86,18 +123,10 @@ export default function Notifications({
   onDeclineRoomInvite = () => {}
 }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [localPrefs, setLocalPrefs] = useState({
-    ...DEFAULT_PREFS,
-    ...readLocalPrefs(),
-    ...(preferences || {})
-  });
+  const [localPrefs, setLocalPrefs] = useState(() => normalizePrefs(preferences));
 
   useEffect(() => {
-    setLocalPrefs({
-      ...DEFAULT_PREFS,
-      ...readLocalPrefs(),
-      ...(preferences || {})
-    });
+    setLocalPrefs(normalizePrefs(preferences));
   }, [preferences]);
 
   const sortedNotifications = useMemo(() => {
@@ -119,7 +148,7 @@ export default function Notifications({
 
   function Toggle({ prefKey, children }) {
     return (
-      <label className="toggle-row">
+      <label className="toggle-row notification-modern-toggle">
         <input type="checkbox" checked={Boolean(localPrefs[prefKey])} onChange={event => updatePref(prefKey, event.target.checked)} />
         <span>{children}</span>
       </label>
@@ -127,41 +156,33 @@ export default function Notifications({
   }
 
   return (
-    <section className={compact ? 'notifications-page compact-notifications' : 'card notifications-page'}>
-      <div className="panel-title-row">
+    <section className={compact ? 'notifications-page compact-notifications notification-modern-page' : 'card notifications-page notification-modern-page'}>
+      <div className="panel-title-row notification-modern-title">
         <div>
+          <p className="dashboard-kicker">Activity Center</p>
           <h2>Notifications</h2>
           <p className="muted">{sortedNotifications.length} enabled notification{sortedNotifications.length === 1 ? '' : 's'}.</p>
         </div>
 
         <div className="inline-controls notification-top-actions">
           <button type="button" className="ghost" onClick={onRefresh}>Refresh</button>
-          <button type="button" className="ghost" onClick={() => setSettingsOpen(value => !value)}>⚙ Settings</button>
+          <button type="button" className="ghost" onClick={() => setSettingsOpen(value => !value)}>Settings</button>
           <button type="button" onClick={onMarkAllRead}>Mark all read</button>
         </div>
       </div>
 
       {settingsOpen && (
-        <section className="notification-settings">
-          <div className="notification-settings-grid">
-            <Toggle prefKey="sidebarNotifications">Save alerts in sidebar Notifications tab</Toggle>
-            <Toggle prefKey="toastNotifications">Show toast popups</Toggle>
-            <Toggle prefKey="browserNotifications">Browser notifications when tab is hidden</Toggle>
-            <Toggle prefKey="flashTab">Flash browser tab/window</Toggle>
-            <Toggle prefKey="auctions">Auction alerts</Toggle>
-            <Toggle prefKey="offlineTrades">Trade request alerts</Toggle>
-            <Toggle prefKey="counters">Counter-offer alerts</Toggle>
-            <Toggle prefKey="buyOffers">Buy offer alerts</Toggle>
-            <Toggle prefKey="roomInvites">Room invite alerts</Toggle>
-            <Toggle prefKey="bazaarVerified">Verified-user Bazaar activity</Toggle>
-            <Toggle prefKey="declines">Decline alerts</Toggle>
-            <Toggle prefKey="escrow">Escrow / trade-pending alerts</Toggle>
-            <Toggle prefKey="admin">Admin alerts</Toggle>
-            <Toggle prefKey="system">System alerts</Toggle>
-            <Toggle prefKey="allowUnverifiedNotifications">Allow alerts from non-verified users</Toggle>
+        <section className="notification-settings notification-modern-settings">
+          <div className="notification-settings-group-grid">
+            {SETTING_GROUPS.map(group => (
+              <article className="notification-settings-group" key={group.title}>
+                <h3>{group.title}</h3>
+                {group.keys.map(([key, label]) => <Toggle key={key} prefKey={key}>{label}</Toggle>)}
+              </article>
+            ))}
           </div>
 
-          <label className="range-row">
+          <label className="range-row notification-volume-row">
             <span>Notification volume</span>
             <input type="range" min="0" max="1" step="0.05" value={Number(localPrefs.soundVolume ?? 0.55)} onChange={event => updatePref('soundVolume', Number(event.target.value))} />
           </label>
@@ -173,7 +194,7 @@ export default function Notifications({
         </section>
       )}
 
-      <div className="notification-list">
+      <div className="notification-list notification-modern-list">
         {sortedNotifications.length === 0 && <p className="muted tidy-empty">No enabled notifications yet.</p>}
 
         {sortedNotifications.map(notification => {
@@ -186,11 +207,13 @@ export default function Notifications({
           const tradeId = payload.tradeId || notification.tradeId;
           const roomId = payload.roomId || notification.roomId;
           const canCheckTrade = tradeId && tradeStatuses?.[tradeId] !== 'complete';
+          const category = notificationCategory(notification);
 
           return (
-            <article className={`notification-card ${read ? 'read' : 'unread'}`} key={id}>
+            <article className={`notification-card notification-modern-card ${read ? 'read' : 'unread'}`} key={id}>
               <div className="notification-dot" />
               <div className="notification-body">
+                <span className="notification-category-pill">{category.replace(/([A-Z])/g, ' $1').trim()}</span>
                 <strong>{title}</strong>
                 {message && <p>{message}</p>}
                 {(notification.createdAt || notification.created_at) && <small>{new Date(notification.createdAt || notification.created_at).toLocaleString()}</small>}
