@@ -1,12 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../api';
-
-const RANGE_OPTIONS = [
-  { key: 'weekly', label: 'Weekly' },
-  { key: 'monthly', label: 'Monthly' },
-  { key: 'ytd', label: 'YTD' },
-  { key: 'yearly', label: 'Yearly' }
-];
 
 const DASHBOARD_FAQ_KEY = 'velktrade:dashboard-faq-seen:v1';
 const OPEN_TRADE_COUNT_KEY = 'velktrade:open-trade-buy-offer-count:v1';
@@ -29,30 +22,12 @@ function parseIc(value) {
   return Number.isFinite(number) ? number : 0;
 }
 
-function fallbackSeries(range, inventory = [], trades = []) {
-  const labelsByRange = {
-    weekly: ['7d', '5d', '3d', '1d', 'Now'],
-    monthly: ['4w', '3w', '2w', '1w', 'Now'],
-    ytd: ['Jan', 'Q2', 'Q3', 'Q4', 'Now'],
-    yearly: ['12m', '9m', '6m', '3m', 'Now']
-  };
-  const completed = (trades || []).filter(trade => ['completed', 'confirmed'].includes(String(trade.status || '').toLowerCase())).length;
-  const activeListings = (inventory || []).filter(item => String(item.price || '').trim()).length;
-  return (labelsByRange[range] || labelsByRange.monthly).map((label, index) => ({
-    label,
-    listings: Math.max(0, Math.round((activeListings / 5) * (index + 1))),
-    sales: Math.max(0, Math.round((completed / 5) * (index + 1))),
-    activeUsers: 0
-  }));
-}
-
-function buildFallbackMetrics({ inventory, trades, range }) {
+function buildFallbackMetrics({ inventory, trades }) {
   const listed = (inventory || []).filter(item => String(item.price || '').trim());
   const completed = (trades || []).filter(trade => ['completed', 'confirmed'].includes(String(trade.status || '').toLowerCase()));
   const totalValue = listed.reduce((sum, item) => sum + parseIc(item.price), 0);
   return {
     ok: true,
-    range,
     summary: {
       activeListings: listed.length,
       recentListings: listed.length,
@@ -60,16 +35,7 @@ function buildFallbackMetrics({ inventory, trades, range }) {
       verifiedListings: 0,
       onlineNow: 0,
       totalBazaarValue: totalValue
-    },
-    series: fallbackSeries(range, inventory, trades),
-    topListings: listed.slice(0, 5).map(item => ({
-      id: item.id,
-      title: item.title || item.name || 'Untitled item',
-      image: item.image || item.imageUrl || '',
-      price: item.price || '',
-      ownerUsername: '',
-      ownerVerified: false
-    }))
+    }
   };
 }
 
@@ -78,15 +44,15 @@ function DashboardStatCards({ metrics, inventory, trades }) {
   const ownedItems = inventory?.length || 0;
   const openTrades = (trades || []).filter(trade => ['pending', 'accepted', 'countered'].includes(String(trade.status || '').toLowerCase())).length;
   const cards = [
-    { label: 'Bazaar listings', value: formatNumber(summary.activeListings), detail: `${formatNumber(summary.recentListings)} new in range`, tone: 'mint' },
+    { label: 'Bazaar listings', value: formatNumber(summary.activeListings), detail: `${formatNumber(summary.recentListings)} recent`, tone: 'mint' },
     { label: 'Bazaar value', value: formatIc(summary.totalBazaarValue), detail: 'Estimated listed IC', tone: 'gold' },
-    { label: 'Sales activity', value: formatNumber(summary.recentSales), detail: 'Completed trades in range', tone: 'violet' },
+    { label: 'Sales activity', value: formatNumber(summary.recentSales), detail: 'Completed trades', tone: 'violet' },
     { label: 'Active users', value: formatNumber(summary.onlineNow), detail: 'Seen recently', tone: 'blue' },
     { label: 'Your inventory', value: formatNumber(ownedItems), detail: `${formatNumber(openTrades)} open trade states`, tone: 'rose' }
   ];
 
   return (
-    <div className="dashboard-kpi-grid">
+    <div className="dashboard-kpi-grid vt-dashboard-kpi-only">
       {cards.map(card => (
         <article className={`dashboard-kpi-card tone-${card.tone}`} key={card.label}>
           <span>{card.label}</span>
@@ -98,154 +64,37 @@ function DashboardStatCards({ metrics, inventory, trades }) {
   );
 }
 
-function MiniBarChart({ title, subtitle, data, keys, legend }) {
-  const max = Math.max(1, ...data.flatMap(point => keys.map(key => Number(point[key] || 0))));
-  return (
-    <section className="card vt-dashboard-card vt-infographic-card">
-      <div className="vt-card-heading">
-        <div>
-          <h3>{title}</h3>
-          <p className="muted">{subtitle}</p>
-        </div>
-      </div>
-      <div className="vt-bar-chart" role="img" aria-label={title}>
-        {data.map((point, index) => (
-          <div className="vt-bar-group" key={`${point.label}-${index}`}>
-            <div className="vt-bar-stack">
-              {keys.map(key => {
-                const value = Number(point[key] || 0);
-                const height = Math.max(4, Math.round((value / max) * 100));
-                return <span className={`vt-bar vt-bar-${key}`} style={{ height: `${height}%` }} title={`${legend[key] || key}: ${value}`} key={key} />;
-              })}
-            </div>
-            <small>{point.label}</small>
-          </div>
-        ))}
-      </div>
-      <div className="vt-chart-legend">
-        {keys.map(key => <span key={key}><i className={`legend-dot vt-dot-${key}`} /> {legend[key] || key}</span>)}
-      </div>
-    </section>
-  );
-}
-
-function ActiveUsersTrend({ data }) {
-  const max = Math.max(1, ...data.map(point => Number(point.activeUsers || 0)));
-  const points = data.map((point, index) => {
-    const x = 8 + (index / Math.max(1, data.length - 1)) * 84;
-    const y = 86 - (Number(point.activeUsers || 0) / max) * 68;
-    return { ...point, x, y };
-  });
-  const line = points.map(point => `${point.x},${point.y}`).join(' ');
-  const area = `8,92 ${line} 92,92`;
-
-  return (
-    <section className="card vt-dashboard-card vt-active-users-card">
-      <div className="vt-card-heading">
-        <div>
-          <h3>Active Users Over Time</h3>
-          <p className="muted">User activity trend for the selected range.</p>
-        </div>
-      </div>
-      <svg className="vt-sparkline" viewBox="0 0 100 100" role="img" aria-label="Active users over time">
-        <polygon className="vt-sparkline-area" points={area} />
-        <polyline className="vt-sparkline-line" points={line} />
-        {points.map((point, index) => (
-          <g key={`${point.label}-${index}`}>
-            <circle className="vt-sparkline-point" cx={point.x} cy={point.y} r="2.8" />
-            <text className="vt-sparkline-label" x={point.x} y="98" textAnchor="middle">{point.label}</text>
-          </g>
-        ))}
-      </svg>
-      <div className="vt-user-trend-summary">
-        <strong>{formatNumber(points.at(-1)?.activeUsers || 0)}</strong>
-        <span>latest active users</span>
-      </div>
-    </section>
-  );
-}
-
-function TopBazaarListings({ items, onNavigate }) {
-  return (
-    <section className="card vt-dashboard-card vt-top-listings-card">
-      <div className="vt-card-heading">
-        <div>
-          <h3>Bazaar Items Currently For Sale</h3>
-          <p className="muted">Newest active listings across VelkTrade.</p>
-        </div>
-        <button type="button" className="ghost vt-card-action" onClick={() => onNavigate('bazaar')}>Open Bazaar</button>
-      </div>
-      <div className="vt-listing-strip">
-        {(items || []).length ? items.map(item => (
-          <article className="vt-listing-mini-card" key={item.id || item.title}>
-            <div className="vt-listing-thumb">{item.image ? <img src={item.image} alt={item.title || 'Bazaar item'} /> : <span>?</span>}</div>
-            <div>
-              <strong>{item.title || 'Untitled item'}</strong>
-              <span>{item.price || 'No price'}</span>
-              <small>{item.ownerVerified ? '✓ Verified seller' : item.ownerUsername ? 'Seller listed' : 'Public listing'}</small>
-            </div>
-          </article>
-        )) : <p className="muted">No Bazaar listings found yet.</p>}
-      </div>
-    </section>
-  );
-}
-
-function DashboardInsights({ inventory, trades, user, onNavigate }) {
-  const [range, setRange] = useState('monthly');
-  const [metrics, setMetrics] = useState(() => buildFallbackMetrics({ inventory, trades, range }));
+function DashboardInsights({ inventory, trades }) {
+  const [metrics, setMetrics] = useState(() => buildFallbackMetrics({ inventory, trades }));
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    api(`/api/dashboard/metrics?range=${encodeURIComponent(range)}`)
+    api('/api/dashboard/metrics?range=monthly')
       .then(data => {
         if (!cancelled) setMetrics(data);
       })
       .catch(() => {
-        if (!cancelled) setMetrics(buildFallbackMetrics({ inventory, trades, range }));
+        if (!cancelled) setMetrics(buildFallbackMetrics({ inventory, trades }));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
     return () => { cancelled = true; };
-  }, [range, inventory, trades]);
-
-  const series = metrics?.series?.length ? metrics.series : fallbackSeries(range, inventory, trades);
+  }, [inventory, trades]);
 
   return (
-    <div className="dashboard-insights-panel">
+    <div className="dashboard-insights-panel vt-dashboard-summary-panel">
       <div className="dashboard-insights-header">
         <div>
           <p className="dashboard-kicker">Market Overview</p>
           <h2>VelkTrade Activity</h2>
-          <p className="muted">Bazaar listings, sales movement, and active-user trends.</p>
-        </div>
-        <div className="segmented-control compact chart-range-tabs vt-range-tabs">
-          {RANGE_OPTIONS.map(option => (
-            <button type="button" key={option.key} className={range === option.key ? 'active' : ''} onClick={() => setRange(option.key)}>
-              {option.label}
-            </button>
-          ))}
+          <p className="muted">Quick status cards for Bazaar, trade, and user activity.</p>
         </div>
       </div>
-
       {loading && <p className="muted dashboard-loading-note">Refreshing market metrics...</p>}
       <DashboardStatCards metrics={metrics} inventory={inventory} trades={trades} />
-
-      <div className="dashboard-infographic-grid">
-        <MiniBarChart
-          title="Bazaar Items & Sales Over Time"
-          subtitle="New listings compared against completed sales."
-          data={series}
-          keys={['listings', 'sales']}
-          legend={{ listings: 'Listings', sales: 'Sales' }}
-        />
-        <ActiveUsersTrend data={series} />
-      </div>
-
-      <TopBazaarListings items={metrics?.topListings || []} onNavigate={onNavigate} />
     </div>
   );
 }
@@ -345,9 +194,9 @@ export default function Dashboard({
   const safeOpenTradeCount = Math.max(0, Number(openTradeCount) || 0);
 
   return (
-    <section className="dashboard-layout vt-dashboard-refresh-layout">
+    <section className="dashboard-layout vt-dashboard-refresh-layout vt-dashboard-no-graphs">
       {showFaq && <DashboardFaqModal onClose={closeFaq} />}
-      <DashboardInsights inventory={inventory} trades={trades} user={user} onNavigate={onNavigate} />
+      <DashboardInsights inventory={inventory} trades={trades} />
 
       <div className="dashboard-menu vt-dashboard-menu-refresh">
         <div className="dashboard-welcome vt-dashboard-welcome-card">
