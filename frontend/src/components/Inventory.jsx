@@ -270,29 +270,30 @@ function ItemTile({ item, readOnly = false, selectable = false, selected = false
   }
 
   return (
-    <article
-      className={`inventory-mosaic-item item-card vt-unified-item-card ${readOnly ? 'readonly' : ''} ${selected ? 'bulk-selected' : ''} ${fromOpenFolder ? 'folder-revealed-item' : ''}`}
-      data-item-id={item.id || ''}
-      data-id={item.id || ''}
-      data-title={title}
-      data-vt-original-title={title}
-      data-price={price}
-      data-vt-price={price}
-      data-vt-react-hover="false"
-      data-vt-hover-swap-bound="false"
-      data-from-open-folder={fromOpenFolder ? 'true' : 'false'}
-      data-owner-id={item.userId || item.userid || item.ownerId || item.owner_id || ''}
-      data-owner-username={item.ownerUsername || item.owner_username || item.username || ''}
-      style={{ '--mosaic-delay': `${Math.min(revealTick * 44, 720)}ms`, '--source-folder-color': safeCssColor(folderColor) }}
-      onClick={openItem}
-      onDoubleClick={doubleClick}
-    >
-      {selectable && <button type="button" className="bulk-select-pill" onPointerDown={selectItem} onPointerUp={suppressSelectPopup} onMouseDown={selectItem} onMouseUp={suppressSelectPopup} onClick={selectItem}>{selected ? '✓ Selected' : 'Select'}</button>}
-      <div className="inventory-mosaic-image-frame">
-        {image ? <img src={image} alt={title} draggable="false" /> : <div className="inventory-mosaic-placeholder">?</div>}
-      </div>
-      <span className="item-title inventory-mosaic-title">{title}</span>
-    </article>
+    <div className="item-card-hover-shell">
+      <article
+        className={`inventory-mosaic-item item-card vt-unified-item-card ${readOnly ? 'readonly' : ''} ${selected ? 'bulk-selected' : ''} ${fromOpenFolder ? 'folder-revealed-item' : ''}`}
+        data-item-id={item.id || ''}
+        data-id={item.id || ''}
+        data-title={title}
+        data-vt-original-title={title}
+        data-price={price}
+        data-vt-price={price}
+        data-from-open-folder={fromOpenFolder ? 'true' : 'false'}
+        data-owner-id={item.userId || item.userid || item.ownerId || item.owner_id || ''}
+        data-owner-username={item.ownerUsername || item.owner_username || item.username || ''}
+        style={{ '--mosaic-delay': `${Math.min(revealTick * 44, 720)}ms`, '--source-folder-color': safeCssColor(folderColor) }}
+        onClick={openItem}
+        onDoubleClick={doubleClick}
+      >
+        {selectable && <button type="button" className="bulk-select-pill" onPointerDown={selectItem} onPointerUp={suppressSelectPopup} onMouseDown={selectItem} onMouseUp={suppressSelectPopup} onClick={selectItem}>{selected ? '✓ Selected' : 'Select'}</button>}
+        <div className="inventory-mosaic-image-frame">
+          {image ? <img src={image} alt={title} draggable="false" /> : <div className="inventory-mosaic-placeholder">?</div>}
+        </div>
+        <span className="item-title inventory-mosaic-title">{title}</span>
+      </article>
+      {price && <div className="item-hover-price-badge" aria-hidden="true">{price}</div>}
+    </div>
   );
 }
 
