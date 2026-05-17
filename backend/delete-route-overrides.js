@@ -25,6 +25,7 @@ function optionalInstaller(path, label) {
 
 const routeInstallers = [
   ['public-bazaar-preview-routes', optionalInstaller('./public-bazaar-preview-routes', 'public-bazaar-preview-routes')],
+  ['dashboard-metrics-routes', optionalInstaller('./dashboard-metrics-routes', 'dashboard-metrics-routes')],
   ['item-lock-routes', optionalInstaller('./item-lock-routes', 'item-lock-routes')],
   ['item-escrow-compat-routes', optionalInstaller('./item-escrow-compat-routes', 'item-escrow-compat-routes')],
   ['buy-offer-audit-price-routes', optionalInstaller('./buy-offer-audit-price-routes', 'buy-offer-audit-price-routes')],
