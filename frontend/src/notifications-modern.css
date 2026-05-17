@@ -1,0 +1,404 @@
+.presence-dropdown {
+  position: relative;
+  z-index: 80;
+}
+
+.presence-toggle {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  min-width: 42px;
+  min-height: 42px;
+  border-radius: 15px;
+  border: 1px solid rgba(151, 126, 255, 0.24);
+  background: radial-gradient(circle at top left, rgba(0, 250, 154, 0.16), transparent 42%), rgba(255, 255, 255, 0.055);
+  color: var(--vt-text, #f5f1ff);
+  box-shadow: 0 10px 28px rgba(0,0,0,.22), 0 0 18px rgba(0,250,154,.09);
+  font-size: 1.18rem;
+  font-weight: 950;
+}
+
+.presence-toggle > span {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 209, 102, 0.36);
+  background: linear-gradient(135deg, #ffd166, #ff5d75);
+  color: #16070a;
+  font-size: 0.68rem;
+  font-weight: 950;
+}
+
+.presence-panel {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  width: min(520px, calc(100vw - 24px));
+  max-height: min(760px, calc(100vh - 96px));
+  overflow: hidden;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid rgba(151, 126, 255, 0.28);
+  border-radius: 24px;
+  background: radial-gradient(circle at top left, rgba(0, 250, 154, 0.13), transparent 34%), radial-gradient(circle at bottom right, rgba(141, 99, 255, 0.18), transparent 40%), rgba(12, 10, 20, 0.98);
+  box-shadow: 0 24px 70px rgba(0,0,0,.48), 0 0 34px rgba(141,99,255,.14);
+  backdrop-filter: blur(14px);
+}
+
+.presence-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 7px;
+  border-radius: 18px;
+  border: 1px solid rgba(151, 126, 255, 0.18);
+  background: rgba(255,255,255,.035);
+}
+
+.presence-tabs button {
+  min-height: 38px;
+  border-radius: 13px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--vt-muted, #aca3c4);
+  font-weight: 900;
+  box-shadow: none;
+}
+
+.presence-tabs button.active,
+.presence-tabs button:hover {
+  border-color: rgba(0, 250, 154, 0.24);
+  background: rgba(0, 250, 154, 0.09);
+  color: var(--vt-accent-2, #00fa9a);
+}
+
+.mini-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  margin-left: 5px;
+  border-radius: 999px;
+  background: rgba(255, 209, 102, .16);
+  color: var(--vt-gold, #ffd166);
+  font-size: .72rem;
+}
+
+.presence-list,
+.presence-notifications-tab {
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  gap: 10px;
+  padding-right: 4px;
+}
+
+.presence-panel-title,
+.notification-modern-title {
+  border: 1px solid rgba(151,126,255,.18);
+  border-radius: 18px;
+  padding: 12px;
+  background: rgba(255,255,255,.035);
+}
+
+.presence-panel-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.presence-panel-title span {
+  display: inline-grid;
+  place-items: center;
+  min-width: 30px;
+  min-height: 30px;
+  border-radius: 999px;
+  background: rgba(0,250,154,.08);
+  color: var(--vt-accent-2, #00fa9a);
+  font-weight: 950;
+}
+
+.presence-pending-invite,
+.presence-hint,
+.tidy-empty {
+  border: 1px solid rgba(151,126,255,.16);
+  border-radius: 16px;
+  padding: 11px;
+  background: rgba(255,255,255,.03);
+}
+
+.presence-pending-invite {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.presence-player-card,
+.online-player-card,
+.notification-modern-card {
+  border: 1px solid rgba(151,126,255,.18);
+  border-radius: 18px;
+  background: rgba(255,255,255,.035);
+  box-shadow: 0 10px 26px rgba(0,0,0,.18);
+}
+
+.presence-player-card,
+.online-player-card {
+  display: grid;
+  gap: 11px;
+  padding: 12px;
+}
+
+.presence-player-main,
+.online-player-main {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.presence-player-main small {
+  grid-column: 2 / -1;
+  color: var(--vt-muted, #aca3c4);
+  font-size: .78rem;
+}
+
+.presence-player-actions,
+.online-player-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.presence-player-actions button,
+.online-player-actions button {
+  min-height: 34px;
+  border-radius: 12px;
+}
+
+.online-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--vt-accent-2, #00fa9a);
+  box-shadow: 0 0 14px rgba(0,250,154,.45);
+}
+
+.online-dot.away {
+  background: var(--vt-gold, #ffd166);
+  box-shadow: 0 0 14px rgba(255,209,102,.45);
+}
+
+.notification-modern-page {
+  display: grid;
+  gap: 12px;
+}
+
+.notification-modern-title h2 {
+  margin: 0;
+}
+
+.notification-top-actions {
+  justify-content: flex-end;
+}
+
+.notification-modern-settings {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid rgba(0,250,154,.14);
+  border-radius: 20px;
+  background: rgba(0,250,154,.045);
+}
+
+.notification-settings-group-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.notification-settings-group {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid rgba(151,126,255,.18);
+  border-radius: 17px;
+  background: rgba(5,6,12,.34);
+}
+
+.notification-settings-group h3 {
+  margin: 0 0 2px;
+  font-size: .92rem;
+  color: var(--vt-text, #f5f1ff);
+}
+
+.notification-modern-toggle {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 9px;
+  align-items: center;
+  min-height: 34px;
+  padding: 7px 8px;
+  border-radius: 12px;
+  color: var(--vt-muted, #aca3c4);
+  background: rgba(255,255,255,.025);
+}
+
+.notification-modern-toggle input {
+  appearance: none;
+  width: 34px;
+  height: 20px;
+  border-radius: 999px;
+  border: 1px solid rgba(151,126,255,.3);
+  background: rgba(255,255,255,.08);
+  position: relative;
+  cursor: pointer;
+}
+
+.notification-modern-toggle input::after {
+  content: '';
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  left: 2px;
+  top: 2px;
+  border-radius: 999px;
+  background: var(--vt-muted, #aca3c4);
+  transition: transform .16s ease, background .16s ease;
+}
+
+.notification-modern-toggle input:checked {
+  border-color: rgba(0,250,154,.4);
+  background: rgba(0,250,154,.18);
+}
+
+.notification-modern-toggle input:checked::after {
+  transform: translateX(14px);
+  background: var(--vt-accent-2, #00fa9a);
+}
+
+.notification-volume-row {
+  display: grid;
+  gap: 7px;
+  color: var(--vt-muted, #aca3c4);
+  font-weight: 800;
+}
+
+.notification-volume-row input {
+  width: 100%;
+}
+
+.notification-modern-list {
+  display: grid;
+  gap: 10px;
+}
+
+.notification-modern-card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 11px;
+  padding: 12px;
+}
+
+.notification-modern-card.unread {
+  border-color: rgba(0,250,154,.25);
+  background: rgba(0,250,154,.05);
+}
+
+.notification-modern-card.read {
+  opacity: .76;
+}
+
+.notification-dot {
+  width: 10px;
+  height: 10px;
+  margin-top: 7px;
+  border-radius: 999px;
+  background: var(--vt-accent-2, #00fa9a);
+  box-shadow: 0 0 14px rgba(0,250,154,.4);
+}
+
+.notification-body {
+  display: grid;
+  gap: 5px;
+}
+
+.notification-body strong {
+  color: var(--vt-text, #f5f1ff);
+}
+
+.notification-body p,
+.notification-body small {
+  margin: 0;
+  color: var(--vt-muted, #aca3c4);
+}
+
+.notification-category-pill {
+  width: fit-content;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(151,126,255,.2);
+  background: rgba(151,126,255,.08);
+  color: #cbbdff;
+  font-size: .7rem;
+  font-weight: 950;
+  text-transform: capitalize;
+}
+
+.notification-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 5px;
+}
+
+.notification-card-actions button,
+.notification-settings-actions button {
+  min-height: 32px;
+  border-radius: 11px;
+}
+
+.online-sidebar.open .online-sidebar-panel,
+.online-sidebar-panel {
+  border: 1px solid rgba(151,126,255,.24);
+  border-radius: 22px;
+  background: radial-gradient(circle at top left, rgba(0,250,154,.12), transparent 34%), rgba(12,10,20,.96);
+  box-shadow: 0 22px 60px rgba(0,0,0,.4);
+}
+
+.online-sidebar-handle {
+  border-radius: 15px !important;
+  border: 1px solid rgba(151,126,255,.24) !important;
+  background: rgba(255,255,255,.055) !important;
+}
+
+@media (max-width: 620px) {
+  .presence-panel {
+    right: -8px;
+    width: calc(100vw - 16px);
+  }
+
+  .presence-player-actions,
+  .online-player-actions,
+  .notification-top-actions,
+  .notification-settings-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .presence-player-actions button,
+  .online-player-actions button,
+  .notification-top-actions button,
+  .notification-settings-actions button {
+    width: 100%;
+  }
+}
