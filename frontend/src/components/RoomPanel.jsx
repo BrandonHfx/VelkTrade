@@ -44,16 +44,23 @@ export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
   const [accepted, setAccepted] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [localActivity, setLocalActivity] = useState([]);
+  const [offerItems, setOfferItems] = useState([]);
   const activeRoomId = room?.roomId || room?.id || '';
   const activeRoomUrl = useMemo(() => roomUrl(activeRoomId), [activeRoomId]);
   const participants = Array.isArray(room?.players) ? room.players : Array.isArray(room?.users) ? room.users : [];
   const activity = Array.isArray(room?.activity) ? room.activity : Array.isArray(room?.events) ? room.events : [];
   const visibleActivity = [...activity, ...localActivity];
   const draftIcValue = parseIc(draftIc);
-  const tradeState = confirmed ? 'Confirmed in-game' : accepted ? 'Accepted locally' : offerLocked ? 'Locked for review' : draftIcValue > 0 ? 'Draft with IC' : 'Empty draft';
+  const tradeState = confirmed ? 'Confirmed in-game' : accepted ? 'Accepted locally' : offerLocked ? 'Locked for review' : draftIcValue > 0 || offerItems.length > 0 ? 'Draft with offer' : 'Empty draft';
 
   function addLocalActivity(message) {
     setLocalActivity(items => [...items.slice(-5), { id: `${Date.now()}-${items.length}`, message }]);
+  }
+
+  function addPlaceholderItem() {
+    const nextItem = { id: `placeholder-${Date.now()}`, title: `Item placeholder ${offerItems.length + 1}` };
+    setOfferItems(items => [...items, nextItem]);
+    addLocalActivity(`${nextItem.title} added to local offer.`);
   }
 
   async function copyRoom() {
@@ -90,6 +97,7 @@ export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
 
   function resetDraft() {
     setDraftIc('');
+    setOfferItems([]);
     setOfferLocked(false);
     setAccepted(false);
     setConfirmed(false);
@@ -159,9 +167,10 @@ export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
 
       <div className="vt-room-offer-board">
         <article className="vt-room-offer-side">
-          <header><strong>Your Offer</strong><span>{confirmed ? 'Confirmed' : accepted ? 'Accepted' : offerLocked ? 'Locked' : draftIcValue > 0 ? 'Has IC' : 'Draft'}</span></header>
+          <header><strong>Your Offer</strong><span>{confirmed ? 'Confirmed' : accepted ? 'Accepted' : offerLocked ? 'Locked' : draftIcValue > 0 || offerItems.length > 0 ? 'Has Offer' : 'Draft'}</span></header>
           <label className="vt-room-ic-input"><span>IC Amount</span><input value={draftIc} onChange={event => setDraftIc(event.target.value)} placeholder="0 IC" inputMode="numeric" disabled={offerLocked} /></label>
-          <div className="vt-room-offer-empty">Add items from inventory or include IC.</div>
+          {offerItems.length > 0 ? <div className="vt-room-offer-items">{offerItems.map(item => <span key={item.id}>{item.title}</span>)}</div> : <div className="vt-room-offer-empty">Add items from inventory or include IC.</div>}
+          <button type="button" className="ghost vt-room-add-placeholder" onClick={addPlaceholderItem} disabled={offerLocked}>Add Placeholder Item</button>
         </article>
         <article className="vt-room-offer-side">
           <header><strong>Their Offer</strong><span>Waiting</span></header>
