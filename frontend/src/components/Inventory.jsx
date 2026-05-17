@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { api } from '../api';
+import { API_URL, api } from '../api';
 import InventoryToolsPanel from './InventoryToolsPanel.jsx';
 import { velkToast } from '../velktrade-feature-foundation.js';
 
@@ -52,6 +52,15 @@ function stopSelectEvent(event) {
   event.stopPropagation();
   event.nativeEvent?.stopImmediatePropagation?.();
   event.stopImmediatePropagation?.();
+}
+
+function embedBaseUrl() {
+  return (API_URL || window.location.origin || '').replace(/\/$/, '');
+}
+
+async function copyTextToClipboard(value, successMessage) {
+  await navigator.clipboard.writeText(value);
+  velkToast(successMessage || 'Copied.', 'success');
 }
 
 function sanitizeFilename(value, fallback = 'folder') {
@@ -295,6 +304,7 @@ function ItemTile({ item, readOnly = false, selectable = false, selected = false
 
 function FolderTile({ folder, items = [], count, open, selectable = false, selected = false, onToggle, onSelectFolder }) {
   const [exportBusy, setExportBusy] = useState('');
+  const [actionsOpen, setActionsOpen] = useState(false);
   const icon = vtText(folder.icon, '📁');
   const color = safeCssColor(folder.color);
   const name = vtText(folder.name, 'Folder');
@@ -308,6 +318,23 @@ function FolderTile({ folder, items = [], count, open, selectable = false, selec
     stopSelectEvent(event);
   }
 
+  function toggleActions(event) {
+    stopSelectEvent(event);
+    setActionsOpen(open => !open);
+  }
+
+  async function copyFolderEmbedLink(event) {
+    stopSelectEvent(event);
+    if (!folder.id) return velkToast('Folder id missing.', 'error');
+    const url = `${embedBaseUrl()}/discord/folder/${encodeURIComponent(folder.id)}`;
+    try {
+      await copyTextToClipboard(url, 'Folder embed link copied.');
+      setActionsOpen(false);
+    } catch {
+      velkToast('Could not copy folder embed link.', 'error');
+    }
+  }
+
   async function exportFolder(event, mode) {
     stopSelectEvent(event);
     if (exportBusy) return;
@@ -316,6 +343,7 @@ function FolderTile({ folder, items = [], count, open, selectable = false, selec
       if (mode === 'zip') await downloadFolderZip(folder, items);
       else await downloadFolderCollage(folder, items);
       velkToast(`${name} exported.`, 'success');
+      setActionsOpen(false);
     } catch (error) {
       velkToast(error.message || `Could not export ${name}.`, 'error', 6500);
     } finally {
@@ -332,9 +360,13 @@ function FolderTile({ folder, items = [], count, open, selectable = false, selec
         <span className="inventory-folder-count">{count} item{count === 1 ? '' : 's'}</span>
         <span className="inventory-folder-chevron" aria-hidden="true">⌄</span>
       </button>
-      <div className="folder-export-actions" data-no-item-popup="true">
-        <button type="button" onPointerDown={suppressSelectPopup} onMouseDown={suppressSelectPopup} onClick={event => exportFolder(event, 'zip')} disabled={Boolean(exportBusy) || !items.length}>{exportBusy === 'zip' ? 'Zipping…' : 'ZIP'}</button>
-        <button type="button" onPointerDown={suppressSelectPopup} onMouseDown={suppressSelectPopup} onClick={event => exportFolder(event, 'collage')} disabled={Boolean(exportBusy) || !items.length}>{exportBusy === 'collage' ? 'Making…' : 'Collage'}</button>
+      <div className="folder-export-actions folder-quick-actions" data-no-item-popup="true">
+        <button type="button" className="folder-plus-action" onPointerDown={suppressSelectPopup} onMouseDown={suppressSelectPopup} onClick={toggleActions} disabled={Boolean(exportBusy)} aria-expanded={actionsOpen} aria-label={`Folder actions for ${name}`}>+</button>
+        {actionsOpen && <div className="folder-plus-menu" data-no-item-popup="true">
+          <button type="button" onPointerDown={suppressSelectPopup} onMouseDown={suppressSelectPopup} onClick={event => exportFolder(event, 'zip')} disabled={Boolean(exportBusy) || !items.length}>{exportBusy === 'zip' ? 'Zipping…' : 'Zip'}</button>
+          <button type="button" onPointerDown={suppressSelectPopup} onMouseDown={suppressSelectPopup} onClick={event => exportFolder(event, 'collage')} disabled={Boolean(exportBusy) || !items.length}>{exportBusy === 'collage' ? 'Making…' : 'Collage'}</button>
+          <button type="button" onPointerDown={suppressSelectPopup} onMouseDown={suppressSelectPopup} onClick={copyFolderEmbedLink}>Link</button>
+        </div>}
       </div>
     </article>
   );
