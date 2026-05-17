@@ -1,0 +1,121 @@
+/*
+  Prevent item cards from flickering when the pointer crosses title/price text.
+  The card/image remains the hover target while text/price remain visible but do not
+  create their own hover boundary or trigger layout shifts.
+*/
+
+.item-card,
+.mini-trade-item,
+.bazaar-item-card,
+.inventory-item-card,
+.unified-item-card,
+.folder-item-card,
+.item-card-shell {
+  contain: layout paint;
+}
+
+.item-card span,
+.item-card small,
+.item-card strong,
+.item-card em,
+.item-card .item-price,
+.item-card .item-title,
+.item-card .item-name,
+.item-card .item-meta,
+.item-card .item-footer,
+.mini-trade-item span,
+.mini-trade-item small,
+.mini-trade-item strong,
+.mini-trade-item em,
+.mini-trade-item .item-price,
+.bazaar-item-card span,
+.bazaar-item-card small,
+.bazaar-item-card strong,
+.bazaar-item-card em,
+.bazaar-item-card .item-price,
+.inventory-item-card span,
+.inventory-item-card small,
+.inventory-item-card strong,
+.inventory-item-card em,
+.inventory-item-card .item-price,
+.unified-item-card span,
+.unified-item-card small,
+.unified-item-card strong,
+.unified-item-card em,
+.unified-item-card .item-price,
+.folder-item-card span,
+.folder-item-card small,
+.folder-item-card strong,
+.folder-item-card em,
+.folder-item-card .item-price {
+  pointer-events: none !important;
+}
+
+.item-card .item-price,
+.item-card [data-item-price],
+.item-card .price-pill,
+.item-card .price-badge,
+.item-card .bazaar-price,
+.mini-trade-item .item-price,
+.bazaar-item-card .item-price,
+.inventory-item-card .item-price,
+.unified-item-card .item-price,
+.folder-item-card .item-price {
+  display: inline-flex !important;
+  align-items: center;
+  width: fit-content;
+  min-height: 20px;
+  opacity: 1 !important;
+  visibility: visible !important;
+  transform: none !important;
+  transition: none !important;
+}
+
+.item-card:hover span,
+.item-card:hover small,
+.item-card:hover strong,
+.item-card:hover em,
+.item-card:hover .item-price,
+.item-card:hover .item-title,
+.item-card:hover .item-name,
+.mini-trade-item:hover span,
+.mini-trade-item:hover small,
+.mini-trade-item:hover strong,
+.mini-trade-item:hover em,
+.bazaar-item-card:hover span,
+.bazaar-item-card:hover small,
+.bazaar-item-card:hover strong,
+.bazaar-item-card:hover em,
+.inventory-item-card:hover span,
+.inventory-item-card:hover small,
+.inventory-item-card:hover strong,
+.inventory-item-card:hover em,
+.unified-item-card:hover span,
+.unified-item-card:hover small,
+.unified-item-card:hover strong,
+.unified-item-card:hover em,
+.folder-item-card:hover span,
+.folder-item-card:hover small,
+.folder-item-card:hover strong,
+.folder-item-card:hover em {
+  transform: none !important;
+  transition: none !important;
+}
+
+.item-card:hover,
+.mini-trade-item:hover,
+.bazaar-item-card:hover,
+.inventory-item-card:hover,
+.unified-item-card:hover,
+.folder-item-card:hover {
+  will-change: transform;
+}
+
+.item-card img,
+.mini-trade-item img,
+.bazaar-item-card img,
+.inventory-item-card img,
+.unified-item-card img,
+.folder-item-card img {
+  pointer-events: none !important;
+}
