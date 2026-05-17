@@ -7,12 +7,25 @@ function roomUrl(roomId) {
   return `${window.location.origin}${cleanBase}/room/${encodeURIComponent(roomId)}`;
 }
 
+function playerName(player, index) {
+  return player?.username || player?.name || player?.displayName || `Player ${index + 1}`;
+}
+
+function playerStatus(player) {
+  if (player?.verified || player?.isVerified || player?.is_verified) return 'Verified';
+  if (player?.admin || player?.isAdmin || player?.is_admin) return 'Admin';
+  if (player?.developer || player?.isDeveloper || player?.is_developer) return 'Developer';
+  if (player?.online === false) return 'Away';
+  return 'Online';
+}
+
 export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
   const [joinId, setJoinId] = useState('');
   const [copied, setCopied] = useState(false);
   const [summaryCopied, setSummaryCopied] = useState(false);
   const activeRoomId = room?.roomId || room?.id || '';
   const activeRoomUrl = useMemo(() => roomUrl(activeRoomId), [activeRoomId]);
+  const participants = Array.isArray(room?.players) ? room.players : Array.isArray(room?.users) ? room.users : [];
 
   async function copyRoom() {
     if (!activeRoomUrl) return;
@@ -59,7 +72,7 @@ export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
 
       <div className="vt-room-status-grid">
         <span><strong>{activeRoomId ? 'Active' : 'Ready'}</strong><em>Status</em></span>
-        <span><strong>1v1</strong><em>Room type</em></span>
+        <span><strong>{participants.length || 1}/2</strong><em>Participants</em></span>
         <span><strong>Offer Lock</strong><em>Trade flow</em></span>
       </div>
 
@@ -75,6 +88,18 @@ export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
           </div>
         </div>
       )}
+
+      <div className="vt-room-participants">
+        {(participants.length ? participants.slice(0, 2) : [{ username: 'You' }, { username: 'Waiting for player', online: false }]).map((player, index) => (
+          <article className="vt-room-player-card" key={player?.id || playerName(player, index)}>
+            <div className="vt-room-player-avatar">{playerName(player, index).slice(0, 1).toUpperCase()}</div>
+            <div>
+              <strong>{playerName(player, index)}</strong>
+              <span>{playerStatus(player)}</span>
+            </div>
+          </article>
+        ))}
+      </div>
 
       <div className="vt-room-checklist">
         <span><strong>1</strong><em>Add items or IC to the offer.</em></span>
