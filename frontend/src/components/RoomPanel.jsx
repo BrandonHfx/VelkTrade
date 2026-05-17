@@ -207,6 +207,7 @@ export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
           <label className="vt-room-ic-input"><span>IC Amount</span><input value={draftIc} onChange={event => setDraftIc(event.target.value)} placeholder="0 IC" inputMode="numeric" disabled={offerLocked} /></label>
           {offerItems.length > 0 ? <div className="vt-room-offer-items">{offerItems.map(item => <span key={item.id}>{item.title}<button type="button" onClick={() => removeOfferItem(item.id)} disabled={offerLocked}>×</button></span>)}</div> : <div className="vt-room-offer-empty">Add items from inventory or include IC.</div>}
           <button type="button" className="ghost vt-room-add-placeholder" onClick={addPlaceholderItem} disabled={offerLocked}>Add Manual Item</button>
+          {offerLocked && <p className="vt-room-lock-note">Unlock the offer before editing IC or removing items.</p>}
         </article>
         <article className="vt-room-offer-side">
           <header><strong>Their Offer</strong><span>Waiting</span></header>
