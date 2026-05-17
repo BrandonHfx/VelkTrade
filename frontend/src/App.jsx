@@ -23,7 +23,7 @@ import TradeOfferPanel from './components/TradeOfferPanel';
 import UserInventoryPage from './components/UserInventoryPage';
 import Bazaar from './components/Bazaar';
 import Notifications from './components/Notifications';
-import UnifiedPlayerMenu from './components/UnifiedPlayerMenu.jsx';
+import ActivityCenter from './components/ActivityCenter.jsx';
 import UnifiedItemExperience from './components/UnifiedItemExperience.jsx';
 
 function parseDraggedItemId(active) {
@@ -219,303 +219,105 @@ async function invitePlayerToRoom(username) {
       setView('trade');
     }
 
-    const inviteData = await api(`/api/rooms/${activeRoomId}/invite`, {
+    if (!activeRoomId) throw new Error('Could not create or find a trade room.');
+
+    const data = await api(`/api/rooms/${encodeURIComponent(activeRoomId)}/invite`, {
       method: 'POST',
       body: JSON.stringify({ username })
     });
 
-    if (typeof setPendingRoomInvite === 'function') {
-      setPendingRoomInvite(inviteData.invite || { roomId: activeRoomId, toUsername: username });
+    setPendingRoomInvite(data.invite || { username, roomId: activeRoomId });
+    return data;
+  }
+
+
+
+  async function acceptPendingRoomInvite() {
+    if (!pendingRoomInvite?.roomId) return;
+    await joinRoom(pendingRoomInvite.roomId);
+    setPendingRoomInvite(null);
+  }
+
+
+
+  async function declinePendingRoomInvite() {
+    if (pendingRoomInvite?.roomId) {
+      await api(`/api/rooms/${encodeURIComponent(pendingRoomInvite.roomId)}/invite/decline`, {
+        method: 'POST'
+      }).catch(() => {});
     }
 
-    setView('trade');
+    setPendingRoomInvite(null);
   }
 
-  async function adminRemoveBazaarListing(item) {
-    const itemId = item?.id || item?.itemId;
-    if (!itemId) return;
-    if (!window.confirm('Remove this listing from the Bazaar?')) return;
 
-    await api('/api/admin/bazaar/items/' + encodeURIComponent(itemId), {
-      method: 'DELETE'
-    });
 
-    if (typeof loadBazaarItems === 'function') {
-      await loadBazaarItems();
+  async function acceptRoomInviteNotification(notification) {
+    const roomId = notification?.payload?.roomId;
+    if (!roomId) return;
+
+    await markNotificationRead(notification.id);
+    await joinRoom(roomId);
+  }
+
+
+
+  async function declineRoomInviteNotification(notification) {
+    const roomId = notification?.payload?.roomId;
+
+    if (roomId) {
+      await api(`/api/rooms/${encodeURIComponent(roomId)}/invite/decline`, {
+        method: 'POST'
+      }).catch(() => {});
+    }
+
+    if (notification?.id) {
+      await markNotificationRead(notification.id);
     }
   }
 
-  async function createAcceptedBazaarOfflineTrade(item) {
-    const itemId = item?.id || item?.itemId;
-    if (!itemId) return;
 
-    const rawIc = window.prompt('IC amount from buyer:', item?.price || '');
-    const icAmount = Number(rawIc);
-
-    if (!Number.isFinite(icAmount) || icAmount <= 0) {
-      alert('Enter a valid IC amount.');
-      return;
-    }
-
-    await api('/api/bazaar/items/' + encodeURIComponent(itemId) + '/offline-accepted-trade', {
-      method: 'POST',
-      body: JSON.stringify({ icAmount })
-    });
-
-    alert('Offline trade created. Seller must confirm.');
-  }
-
-
-  return () => {
-      if (undoTimerRef.current) {
-        window.clearTimeout(undoTimerRef.current);
-      }
-    };
-  }, []);
-const isAdmin = Boolean(user?.isAdmin);
-  function isTerminalTradeStatus(status) {
-    return ['declined', 'completed'].includes(String(status || '').toLowerCase());
-  }
-
-  function isIncompleteTradeStatus(status) {
-    return ['pending', 'countered', 'accepted'].includes(String(status || '').toLowerCase());
-  }
 
   function shouldKeepNotificationVisible(notification, statuses = {}) {
-    if (!notification?.seen) return true;
+    if (!notification) return false;
 
-    const createdAt = new Date(notification.createdAt || Date.now()).getTime();
-    const ageMs = Date.now() - createdAt;
-    const fiveMinutesMs = 5 * 60 * 1000;
+    const type = notification.type || '';
+    const payload = notification.payload || {};
+    const tradeId = payload.tradeId;
 
-    const isTradeNotification = ['offline_trade', 'counter_offer'].includes(notification.type);
-    const tradeId = notification.payload?.tradeId;
-    const tradeStatus = statuses[String(tradeId)];
-
-    if (isTradeNotification && isIncompleteTradeStatus(tradeStatus)) {
-      return true;
+    if (['offline_trade', 'counter_offer', 'trade_summary'].includes(type)) {
+      if (!tradeId) return !notification.seen;
+      return statuses[tradeId] !== 'completed' && statuses[tradeId] !== 'declined';
     }
 
-    if (isTradeNotification && !tradeStatus) {
-      return true;
+    if (type === 'room_invite') {
+      return !notification.seen;
     }
 
-    return ageMs < fiveMinutesMs;
+    return !notification.seen;
   }
 
-
-  const myOfferIds = useMemo(
-    () => normalizeIds(room && user ? room.offers?.[user.id] || [] : []),
-    [room, user]
-  );
-
-  const theirPlayer = useMemo(
-    () => room && user ? room.players.find(player => Number(player.id) !== Number(user.id)) || null : null,
-    [room, user]
-  );
-
-  const theirOfferIds = useMemo(
-    () => normalizeIds(room && theirPlayer ? room.offers?.[theirPlayer.id] || [] : []),
-    [room, theirPlayer]
-  );
-
-  const myIcOffer = useMemo(
-    () => room && user ? room.icOffers?.[user.id] || '' : '',
-    [room, user]
-  );
-
-  const theirIcOffer = useMemo(
-    () => room && theirPlayer ? room.icOffers?.[theirPlayer.id] || '' : '',
-    [room, theirPlayer]
-  );
-
-  const visibleInventory = useMemo(
-    () => inventory.filter(item => !myOfferIds.includes(Number(item.id))),
-    [inventory, myOfferIds]
-  );
-
-  const myOfferItems = useMemo(
-    () => inventory.filter(item => myOfferIds.includes(Number(item.id))),
-    [inventory, myOfferIds]
-  );
-
-  const theirOfferItems = useMemo(
-    () => viewedInventory.filter(item => theirOfferIds.includes(Number(item.id))),
-    [viewedInventory, theirOfferIds]
-  );
-
-  const myAccepted = Boolean(room && user && room.accepted?.[user.id]);
-  const theirAccepted = Boolean(room && theirPlayer && room.accepted?.[theirPlayer.id]);
-  const myConfirmed = Boolean(room && user && room.confirmed?.[user.id]);
-  const theirConfirmed = Boolean(room && theirPlayer && room.confirmed?.[theirPlayer.id]);
-
-
-  useEffect(() => {
-    const baseTitle = 'Salts Trading Board';
-    document.title = 0 > 0 ? `(${0}) ${baseTitle}` : baseTitle;
-  }, [0]);
-
-  useEffect(() => {
-    const pruneTimer = window.setInterval(() => {
-      setNotifications(current => current.filter(notification => shouldKeepNotificationVisible(notification)));
-    }, 30000);
-
-    return () => window.clearInterval(pruneTimer);
-  }, [{}]);
-
-
-  useEffect(() => {
+  async function restoreSession() {
     if (!getToken()) return;
 
-    api('/api/me')
-      .then(data => {
+    try {
+      const data = await api('/api/me');
+      if (data.user) {
         setUser(data.user);
-        setBioDraft(data.user?.bio || '');
-      })
-      .catch(() => clearToken());
+        setBioDraft(data.user.bio || '');
+        await refreshAllForUser(data.user);
+      }
+    } catch {
+      clearToken();
+    }
+  }
+
+  restoreSession();
+
+  return () => {
+    if (awayTimerRef.current) window.clearTimeout(awayTimerRef.current);
+  };
   }, []);
-
-  useEffect(() => {
-    if (view === 'userProfile' && profileUsername) {
-      loadUserProfile(profileUsername);
-    }
-  }, [view]);
-
-  useEffect(() => {
-    if (!user) return;
-
-    refreshAllForUser(user);
-
-    const nextSocket = createSocket();
-    socketRef.current = nextSocket;
-    setSocket(nextSocket);
-
-    nextSocket.on('connect', () => {
-      if (pendingRoomId && !joinedInitialRoomRef.current) {
-        joinedInitialRoomRef.current = true;
-        nextSocket.emit('room:join', { roomId: pendingRoomId });
-      }
-    });
-
-    nextSocket.on('room:update', nextRoom => {
-      const previousIds = previousRoomPlayerIdsRef.current || [];
-      const nextIds = (nextRoom?.players || []).map(player => Number(player.id)).filter(Number.isFinite);
-previousRoomPlayerIdsRef.current = nextIds;
-
-      setRoom(nextRoom);
-      roomRef.current = nextRoom;
-      setError('');
-      setView('trade');
-      refreshRoomInventories(nextRoom, userRef.current);
-      loadTrades();
-    });
-
-    nextSocket.on('trade:offer-updated', ({ room: nextRoom }) => {
-      if (nextRoom) {
-        setRoom(nextRoom);
-        roomRef.current = nextRoom;
-        setView('trade');
-      }
-
-      refreshRoomInventories(nextRoom || roomRef.current, userRef.current);
-      loadTrades();
-    });
-
-    nextSocket.on('inventory:refresh', () => {
-      refreshRoomInventories(roomRef.current, userRef.current);
-      loadTrades();
-    });
-
-    nextSocket.on('inventory:updated', ({ username }) => {
-      const currentUser = userRef.current;
-      const activeRoom = roomRef.current;
-
-      if (!username || !currentUser) return;
-
-      if (username === currentUser.username) {
-        refreshInventory(username);
-      }
-
-      const otherPlayer = activeRoom?.players?.find(player => Number(player.id) !== Number(currentUser.id));
-      if (otherPlayer?.username && username === otherPlayer.username) {
-        loadViewedInventory(otherPlayer.username);
-      }
-    });
-
-
-    nextSocket.on('notification:new', ({ notification }) => {
-      setNotifications(current => [notification, ...current].filter(item => shouldKeepNotificationVisible(item)));
-      playNotificationSound();
-
-      if (notificationPrefs.flashTab) {
-        const original = document.title;
-        document.title = `● ${original}`;
-        setTimeout(() => {
-          document.title = original;
-        }, 900);
-      }
-    });
-
-    nextSocket.on('notification:updated', ({ notification }) => {
-      setNotifications(current => current.map(item => (
-        Number(item.id) === Number(notification.id) ? notification : item
-      )).filter(item => shouldKeepNotificationVisible(item)));
-    });
-
-    nextSocket.on('presence:update', ({ users }) => {
-      setOnlineUsers(users || []);
-    });
-
-    nextSocket.on('room:error', message => {
-      setError(message || 'Room error');
-    });
-
-    nextSocket.on('room:closed', () => {
-      setRoom(null);
-      roomRef.current = null;
-      previousRoomPlayerIdsRef.current = [];
-      setPendingRoomInvite(null);
-      previousRoomPlayerIdsRef.current = [];
-      setView('dashboard');
-      refreshAllForUser(userRef.current);
-    });
-
-    nextSocket.on('trade:accepted-saved', () => {
-      loadTrades();
-    });
-
-    nextSocket.on('trade:completed', () => {
-      setRoom(null);
-      roomRef.current = null;
-      setView('dashboard');
-      refreshAllForUser(userRef.current);
-      alert('Trade completed. Inventories updated.');
-    });
-
-    nextSocket.on('chat:message', message => {
-      setRoom(current => {
-        if (!current) return current;
-
-        const existing = current.messages || [];
-        if (existing.some(item => item.id === message.id)) return current;
-
-        const nextRoomState = { ...current, messages: [...existing, message] };
-        roomRef.current = nextRoomState;
-        return nextRoomState;
-      });
-    });
-
-    return () => {
-      nextSocket.disconnect();
-      socketRef.current = null;
-    };
-  }, [user?.id]);
-
-  useEffect(() => {
-    if (theirPlayer?.username) {
-      loadViewedInventory(theirPlayer.username);
-    }
-  }, [theirPlayer?.username]);
 
   async function refreshAllForUser(targetUser = user) {
     if (!targetUser) return;
@@ -758,221 +560,209 @@ previousRoomPlayerIdsRef.current = nextIds;
       window.clearTimeout(undoTimerRef.current);
     }
 
-    setUndoDelete({
-      item: deletedItem,
-      expiresAt: Date.now() + 15000
-    });
+    setUndoDelete({ item: deletedItem });
 
     undoTimerRef.current = window.setTimeout(() => {
       setUndoDelete(null);
-      undoTimerRef.current = null;
-    }, 15000);
+    }, 10000);
   }
 
   async function undoDeleteItem() {
-    if (!undoDelete?.item) return;
+    if (!undoDelete?.item?.image) return;
 
-    const item = undoDelete.item;
-
-    if (undoTimerRef.current) {
-      window.clearTimeout(undoTimerRef.current);
-      undoTimerRef.current = null;
-    }
-
-    await api('/api/items/restore', {
+    await api('/api/items', {
       method: 'POST',
       body: JSON.stringify({
-        title: item.title,
-        image: item.image,
-        price: item.price || ''
+        image: undoDelete.item.image,
+        title: undoDelete.item.title,
+        price: undoDelete.item.price || ''
       })
     });
 
     setUndoDelete(null);
+    if (undoTimerRef.current) {
+      window.clearTimeout(undoTimerRef.current);
+    }
+
     await refreshInventory(user.username);
-    notifyRoomInventoryUpdated();
   }
 
   async function updateItemPrice(itemId, price) {
-    await api(`/api/items/${itemId}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ price })
+    await api(`/api/items/${itemId}/price`, {
+      method: 'PUT',
+      body: JSON.stringify({ price: normalizeIcInput(price) })
     });
 
     await refreshInventory(user.username);
-    notifyRoomInventoryUpdated();
-  }
-
-
-  async function toggleBuyRequest(item) {
-    if (!user) {
-      setLoginRequiredMessage('Log in or register to mark items you would buy.');
-      setView('login');
-      return;
-    }
-
-    if (item.viewerWouldBuy) {
-      await api(`/api/items/${item.id}/buy-request`, { method: 'DELETE' });
-    } else {
-      await api(`/api/items/${item.id}/buy-request`, { method: 'POST' });
-    }
-
-    await loadUserProfile(profileUsername);
-    await loadTrades();
-  }
-
-  function createRoom() {
-    setView('dashboard');
-    socketRef.current?.emit('room:create');
-  }
-
-  function joinRoom(roomId) {
-    const cleanRoomId = String(roomId || '').trim();
-    if (!cleanRoomId) return;
-
-    clearUserDeepLinkUrl();
-    setPendingRoomId(cleanRoomId);
-    joinedInitialRoomRef.current = true;
-    socketRef.current?.emit('room:join', { roomId: cleanRoomId });
-  }
-
-
-  function invitePlayerToRoom(username) {
-    const cleanUsername = String(username || '').trim();
-    const activeRoom = roomRef.current;
-
-    if (!cleanUsername || !activeRoom?.roomId) return;
-
-    socketRef.current?.emit('room:invite', {
-      roomId: activeRoom.roomId,
-      username: cleanUsername
-    });
-  }
-
-  function acceptRoomInvite(notification) {
-    const roomId = notification?.payload?.roomId;
-    const inviterId = notification?.payload?.fromUserId;
-
-    if (!roomId) return;
-
-    socketRef.current?.emit('room:invite-response', {
-      roomId,
-      inviterId,
-      notificationId: notification.id,
-      accepted: true
-    });
-
-    markNotificationRead(notification.id);
-    joinRoom(roomId);
-  }
-
-  function declineRoomInvite(notification) {
-    const roomId = notification?.payload?.roomId;
-    const inviterId = notification?.payload?.fromUserId;
-
-    socketRef.current?.emit('room:invite-response', {
-      roomId,
-      inviterId,
-      notificationId: notification.id,
-      accepted: false
-    });
-
-    markNotificationRead(notification.id);
-  }
-
-  function leaveRoom() {
-    if (roomRef.current) {
-      socketRef.current?.emit('room:leave', { roomId: roomRef.current.roomId });
-    }
-
-    setRoom(null);
-    roomRef.current = null;
-    setView('dashboard');
   }
 
   function returnToDashboard() {
+    setCounterTrade(null);
+    setOfferTargetUsername('');
     setView('dashboard');
   }
 
-  function updateOffer(nextOfferIds) {
-    const activeRoom = roomRef.current;
-
-    if (!activeRoom) {
-      setError('You are not in a room.');
-      return;
-    }
-
-    socketRef.current?.emit('trade:offer', {
-      roomId: activeRoom.roomId,
-      itemIds: normalizeIds(nextOfferIds)
-    });
+  async function createRoom() {
+    const data = await api('/api/rooms', { method: 'POST' });
+    setRoom(data.room);
+    joinedInitialRoomRef.current = true;
+    setView('trade');
   }
 
+  async function joinRoom(roomIdInput = pendingRoomId) {
+    const roomId = String(roomIdInput || '').trim();
+    if (!roomId) return;
+
+    const data = await api(`/api/rooms/${encodeURIComponent(roomId)}/join`, { method: 'POST' });
+    setRoom(data.room);
+    joinedInitialRoomRef.current = true;
+    setPendingRoomId('');
+    setView('trade');
+  }
+
+  async function leaveRoom() {
+    if (roomRef.current?.roomId) {
+      await api(`/api/rooms/${encodeURIComponent(roomRef.current.roomId)}/leave`, { method: 'POST' }).catch(() => {});
+    }
+
+    setRoom(null);
+    setViewedInventory([]);
+    returnToDashboard();
+  }
+
+  async function loadRoom(roomId) {
+    const data = await api(`/api/rooms/${encodeURIComponent(roomId)}`);
+    setRoom(data.room);
+
+    if (data.room?.players) {
+      const otherPlayer = data.room.players.find(player => Number(player.id) !== Number(userRef.current?.id));
+      if (otherPlayer?.username) {
+        setViewUsername(otherPlayer.username);
+        await loadViewedInventory(otherPlayer.username);
+      }
+    }
+  }
+
+  useEffect(() => {
+    if (!socket || !user) return;
+
+    socket.on('room:updated', async nextRoom => {
+      setRoom(nextRoom);
+      await refreshRoomInventories(nextRoom, userRef.current);
+    });
+
+    socket.on('trade:accepted', nextRoom => {
+      setRoom(nextRoom);
+    });
+
+    socket.on('trade:completed', async nextRoom => {
+      setRoom(nextRoom);
+      await refreshInventory(userRef.current.username);
+      await loadTrades();
+    });
+
+    socket.on('trade:room-closed', () => {
+      setRoom(null);
+      setViewedInventory([]);
+      returnToDashboard();
+    });
+
+    socket.on('room:invite', invite => {
+      setPendingRoomInvite(invite);
+      loadNotifications();
+      playNotificationSound();
+    });
+
+    socket.on('notifications:updated', () => {
+      loadNotifications();
+      playNotificationSound();
+    });
+
+    return () => {
+      socket.off('room:updated');
+      socket.off('trade:accepted');
+      socket.off('trade:completed');
+      socket.off('trade:room-closed');
+      socket.off('room:invite');
+      socket.off('notifications:updated');
+    };
+  }, [socket, user]);
+
+  useEffect(() => {
+    if (!user || !getToken()) return;
+
+    const nextSocket = createSocket();
+    setSocket(nextSocket);
+    socketRef.current = nextSocket;
+
+    nextSocket.on('connect', () => {
+      nextSocket.emit('presence:update', { view, roomId: roomRef.current?.roomId || null });
+    });
+
+    return () => {
+      nextSocket.disconnect();
+      socketRef.current = null;
+    };
+  }, [user]);
+
+  useEffect(() => {
+    socketRef.current?.emit?.('presence:update', { view, roomId: room?.roomId || null });
+  }, [view, room?.roomId]);
+
+  useEffect(() => {
+    if (!user || initialRoute.type !== 'room' || joinedInitialRoomRef.current) return;
+
+    joinedInitialRoomRef.current = true;
+    joinRoom(initialRoute.value);
+  }, [user, initialRoute]);
+
+  useEffect(() => {
+    if (view === 'userProfile') {
+      loadUserProfile(profileUsername);
+    }
+  }, [view, profileUsername]);
+
   function moveToOffer(itemId) {
-    const id = Number(itemId);
+    if (!room) return;
 
-    if (!roomRef.current || !Number.isFinite(id)) return;
-    if (myOfferIds.includes(id)) return;
-
-    updateOffer([...myOfferIds, id]);
+    socketRef.current?.emit('trade:offer:add', {
+      roomId: room.roomId,
+      itemId
+    });
   }
 
   function moveToInventory(itemId) {
-    const id = Number(itemId);
+    if (!room) return;
 
-    if (!roomRef.current || !Number.isFinite(id)) return;
-
-    updateOffer(myOfferIds.filter(existingId => Number(existingId) !== id));
-  }
-
-  function offerIc(amount) {
-    const activeRoom = roomRef.current;
-
-    if (!activeRoom) {
-      setError('You are not in a room.');
-      return;
-    }
-
-    const cleanAmount = normalizeIcInput(amount);
-
-    if (!cleanAmount) {
-      setError('Enter a valid IC amount.');
-      return;
-    }
-
-    socketRef.current?.emit('trade:ic-offer', {
-      roomId: activeRoom.roomId,
-      amount: cleanAmount
+    socketRef.current?.emit('trade:offer:remove', {
+      roomId: room.roomId,
+      itemId
     });
   }
 
-  function removeIcOffer() {
-    const activeRoom = roomRef.current;
+  function itemById(itemId) {
+    return inventory.find(item => Number(item.id) === Number(itemId)) || viewedInventory.find(item => Number(item.id) === Number(itemId));
+  }
 
-    if (!activeRoom) return;
+  function ownOfferedIds() {
+    if (!room || !user) return [];
+    return normalizeIds(room.offers?.[user.id] || []);
+  }
 
-    socketRef.current?.emit('trade:ic-remove', {
-      roomId: activeRoom.roomId
-    });
+  function otherPlayer() {
+    if (!room || !user) return null;
+    return room.players.find(player => Number(player.id) !== Number(user.id));
+  }
+
+  function otherOfferedIds() {
+    const other = otherPlayer();
+    if (!room || !other) return [];
+    return normalizeIds(room.offers?.[other.id] || []);
   }
 
   function handleDragStart(event) {
     const itemId = parseDraggedItemId(event.active);
-
-    if (!itemId) {
-      setActiveDragItem(null);
-      return;
-    }
-
-    setActiveDragItem(
-      inventory.find(item => Number(item.id) === itemId) ||
-      viewedInventory.find(item => Number(item.id) === itemId) ||
-      trades.flatMap(trade => [
-        ...(trade.fromItemDetails || []),
-        ...(trade.toItemDetails || [])
-      ]).find(item => Number(item.id) === itemId) ||
-      null
-    );
+    setActiveDragItem(itemId ? itemById(itemId) : null);
   }
 
   function handleDragEnd(event) {
@@ -1089,7 +879,7 @@ previousRoomPlayerIdsRef.current = nextIds;
 
 
       {user && (
-        <UnifiedPlayerMenu
+        <ActivityCenter
           currentUser={user}
           onlineUsers={Array.isArray(onlineUsers) ? onlineUsers : []}
           currentRoomId={room?.roomId || ''}
@@ -1258,15 +1048,19 @@ previousRoomPlayerIdsRef.current = nextIds;
           <Bazaar currentUser={user} />
         )}
 
+        {user && view === 'admin' && user.isAdmin && (
+          <AdminPanel currentUser={user} />
+        )}
+
         {user && view === 'trades' && (
           <Trades
+            currentUser={user}
             trades={trades}
             buyRequests={buyRequests}
-            currentUser={user}
             focusedTradeId={focusedTradeId}
-            onFocusedTradeHandled={() => setFocusedTradeId(null)}
-            onRefresh={() => refreshAllForUser(user)}
+            onRefresh={loadTrades}
             onCounter={openCounter}
+            onFocusHandled={() => setFocusedTradeId(null)}
           />
         )}
 
@@ -1274,148 +1068,106 @@ previousRoomPlayerIdsRef.current = nextIds;
           <TradeOfferPanel
             currentUser={user}
             inventory={inventory}
+            targetUsername={offerTargetUsername}
             counterTrade={counterTrade}
-            initialTargetUsername={offerTargetUsername}
-            onClose={() => {
+            onCreated={async () => {
+              await loadTrades();
               setCounterTrade(null);
               setOfferTargetUsername('');
-              setView('dashboard');
-              refreshAllForUser(user);
+              setView('trades');
             }}
+            onCancel={returnToDashboard}
           />
         )}
 
-
-        {user && view === 'notifications' && (
-          <Notifications
-            notifications={[]}
-            preferences={notificationPrefs}
-            onlineUsers={onlineUsers}
-            tradeStatuses={{}}
-            onRefresh={loadNotifications}
-            onMarkRead={markNotificationRead}
-            onMarkAllRead={markAllNotificationsRead}
-            onSavePreferences={saveNotificationPreferences}
-            onCheckTrade={checkTradeNotification}
-            onAcceptRoomInvite={acceptRoomInvite}
-            onDeclineRoomInvite={declineRoomInvite}
+        {user && view === 'view' && (
+          <Inventory
+            title={`Viewing ${viewUsername || 'Player'}'s Inventory`}
+            items={viewedInventory}
+            readOnly
+            usernameValue={viewUsername}
+            onUsernameChange={setViewUsername}
+            onSearch={() => loadViewedInventory(viewUsername)}
           />
         )}
 
-        {user && view === 'admin' && isAdmin && <AdminPanel />}
-
-        {user && view === 'trade' && (
-          <>
+        {user && view === 'trade' && room && (
+          <div className="trade-room">
             <section className="card room-info-card">
-              <div>
-                <h2>Live Room</h2>
-                <p>Room ID: <strong>{room?.roomId || 'Not in a room'}</strong></p>
-                {roomUrl && <p className="muted">Room link: {roomUrl}</p>}
-                {room?.acceptedTradeId && <p className="muted">Accepted trade saved as #{room.acceptedTradeId}</p>}
-              </div>
-
+              <h2>Live Room</h2>
+              <p><strong>{room.roomId}</strong></p>
+              {roomUrl && <p>Room link: {roomUrl}</p>}
               <div className="inline-controls">
-                {roomUrl && <button onClick={() => navigator.clipboard?.writeText(roomUrl)}>Copy Room Link</button>}
-                {room?.roomId && <button onClick={() => navigator.clipboard?.writeText(room.roomId)}>Copy Room ID</button>}
+                {roomUrl && <button className="ghost" onClick={() => navigator.clipboard.writeText(roomUrl)}>Copy Link</button>}
+                <button className="ghost" onClick={() => navigator.clipboard.writeText(room.roomId)}>Copy Room ID</button>
               </div>
-
-              <form
-                className="inline-controls room-invite-form"
-                onSubmit={event => {
-                  event.preventDefault();
-                  const form = event.currentTarget;
-                  const input = form.elements.inviteUsername;
-                  invitePlayerToRoom(input.value);
-                  input.value = '';
-                }}
-              >
-                <input name="inviteUsername" placeholder="Invite player by username" />
-                <button type="submit">Send Invite</button>
+              <form className="room-invite-form" onSubmit={async event => {
+                event.preventDefault();
+                const input = event.currentTarget.elements.roomInviteUsername;
+                const username = String(input.value || '').trim();
+                if (!username) return;
+                await invitePlayerToRoom(username);
+                input.value = '';
+              }}>
+                <input name="roomInviteUsername" placeholder="Invite player username" />
+                <button type="submit">Invite</button>
               </form>
             </section>
 
-            <section className="grid two">
+            {pendingRoomInvite && (
+              <section className="card pending-room-invite-card">
+                <h3>Room invite pending</h3>
+                <p>Waiting for {pendingRoomInvite.username || pendingRoomInvite.toUsername || 'player'} to accept room {pendingRoomInvite.roomId}.</p>
+                <div className="inline-controls">
+                  <button type="button" className="ghost" onClick={cancelPendingRoomInvite}>Dismiss</button>
+                </div>
+              </section>
+            )}
+
+            <div className="trade-grid">
               <Inventory
                 title="Your Inventory"
-                items={visibleInventory}
+                items={inventory.filter(item => !ownOfferedIds().includes(Number(item.id)))}
                 droppableId="inventory-drop"
-                onAddImgurItem={addImgurItem}
-                onDeleteItem={deleteItem}
                 onDoubleClickItem={moveToOffer}
+                onClickItem={moveToOffer}
                 onOfferItem={moveToOffer}
-                onUpdatePrice={updateItemPrice}
               />
 
               <Inventory
-                title="View Player Inventory"
-                items={viewedInventory}
+                title={`${otherPlayer()?.username || 'Other Player'} Inventory`}
+                items={viewedInventory.filter(item => !otherOfferedIds().includes(Number(item.id)))}
                 readOnly
-                usernameValue={viewUsername}
-                onUsernameChange={setViewUsername}
-                onSearch={() => loadViewedInventory()}
               />
-            </section>
 
-            <TradeBoard
-              myOfferItems={myOfferItems}
-              theirOfferItems={theirOfferItems}
-              myIcOffer={myIcOffer}
-              theirIcOffer={theirIcOffer}
-              myAccepted={myAccepted}
-              theirAccepted={theirAccepted}
-              myConfirmed={myConfirmed}
-              theirConfirmed={theirConfirmed}
-              canAccept={Boolean(room && theirPlayer)}
-              canConfirm={Boolean(room && theirPlayer && myAccepted && theirAccepted)}
-              onAccept={acceptTrade}
-              onConfirm={confirmTrade}
-              onDoubleClickOfferItem={moveToInventory}
-              onOfferIc={offerIc}
-              onRemoveIc={removeIcOffer}
-            />
+              <TradeBoard
+                room={room}
+                currentUser={user}
+                inventory={inventory}
+                viewedInventory={viewedInventory}
+                onAccept={acceptTrade}
+                onConfirm={confirmTrade}
+                onRemoveItem={moveToInventory}
+              />
 
-            <TradeChat
-              disabled={!room || !theirPlayer}
-              messages={room?.messages || []}
-              currentUser={user}
-              onSend={sendChatMessage}
-            />
-          </>
+              <TradeChat room={room} currentUser={user} onSend={sendChatMessage} />
+            </div>
+          </div>
+        )}
+
+        {undoDelete && (
+          <div className="undo-toast">
+            <span>Deleted {undoDelete.item?.title || 'item'}.</span>
+            <button onClick={undoDeleteItem}>Undo</button>
+          </div>
         )}
       </main>
 
-
-      {undoDelete && (
-        <div className="undo-toast">
-          <span>Removed <strong>{undoDelete.item?.title || 'item'}</strong></span>
-
-          <button type="button" onClick={undoDeleteItem}>
-            Undo {undoDelete.item?.title || 'Item'}
-          </button>
-
-          <button
-            type="button"
-            className="ghost undo-dismiss"
-            aria-label="Dismiss undo"
-            onClick={() => {
-              if (undoTimerRef.current) {
-                window.clearTimeout(undoTimerRef.current);
-                undoTimerRef.current = null;
-              }
-              setUndoDelete(null);
-            }}
-          >
-            ×
-          </button>
-        </div>
-      )}
-
-      <DragOverlay dropAnimation={null}>
+      <DragOverlay>
         {activeDragItem ? (
-          <div className="item-card drag-overlay">
+          <div className="drag-overlay-card">
             <img src={activeDragItem.image} alt={activeDragItem.title} />
             <span>{activeDragItem.title}</span>
-            {activeDragItem.price && <strong className="item-price">{activeDragItem.price}</strong>}
           </div>
         ) : null}
       </DragOverlay>
