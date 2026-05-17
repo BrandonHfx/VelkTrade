@@ -13,6 +13,26 @@
   border-radius: var(--vt-radius-md, 16px);
 }
 
+.vt-room-saved-note,
+.vt-room-lock-note {
+  display: inline-flex;
+  width: fit-content;
+  margin: 4px 0 0;
+  padding: 7px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 250, 154, 0.18);
+  background: rgba(0, 250, 154, 0.07);
+  color: var(--vt-accent-2, #00fa9a);
+  font-size: 0.78rem;
+  font-weight: 850;
+}
+
+.vt-room-lock-note {
+  border-color: rgba(255, 209, 102, 0.22);
+  background: rgba(255, 209, 102, 0.08);
+  color: var(--vt-gold, #ffd166);
+}
+
 .vt-room-offer-side {
   display: grid;
   gap: 12px;
