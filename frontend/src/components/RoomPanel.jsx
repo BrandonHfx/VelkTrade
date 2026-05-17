@@ -194,7 +194,8 @@ export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
 
       <div className="vt-room-value-summary">
         <span><strong>{formatIc(draftIc)}</strong><em>Your visible IC draft</em></span>
-        <span><strong>Pending</strong><em>Their visible IC draft</em></span>
+        <span><strong>{offerItems.length}</strong><em>Your item count</em></span>
+        <span><strong>Pending</strong><em>Their visible offer</em></span>
         <span><strong>{tradeState}</strong><em>Offer warning</em></span>
       </div>
 
