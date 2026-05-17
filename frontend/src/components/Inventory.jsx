@@ -19,8 +19,7 @@ function vtText(value, fallback = '') {
 
 function parseBulkUrls(value) {
   return Array.from(new Set(String(value || '').split(/[\s,]+/).map(part => part.trim()).filter(Boolean)));
-}
-
+}\n
 function addThousandsCommas(numberText) {
   const [whole, decimal] = String(numberText).replace(/,/g, '').split('.');
   const withCommas = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -238,11 +237,9 @@ async function downloadFolderZip(folder, items) {
 }
 
 function ItemTile({ item, readOnly = false, selectable = false, selected = false, onToggleSelected, onClickItem, onDoubleClickItem, revealTick = 0, fromOpenFolder = false, folderColor = '#00fa9a' }) {
-  const [hovered, setHovered] = useState(false);
   const title = vtText(item.title || item.name, 'Item');
   const image = vtText(item.image || item.imageUrl || item.src);
   const price = formatPriceDisplay(item.price || item.itemPrice || item.icPrice);
-  const shownTitle = hovered && price ? price : title;
 
   function openItem(event) {
     if (event.target?.closest?.('.bulk-select-pill')) return stopSelectEvent(event);
@@ -273,23 +270,19 @@ function ItemTile({ item, readOnly = false, selectable = false, selected = false
 
   return (
     <article
-      className={`inventory-mosaic-item item-card vt-unified-item-card ${readOnly ? 'readonly' : ''} ${selected ? 'bulk-selected' : ''} ${hovered && price ? 'vt-hover-price-title' : ''} ${fromOpenFolder ? 'folder-revealed-item' : ''}`}
+      className={`inventory-mosaic-item item-card vt-unified-item-card ${readOnly ? 'readonly' : ''} ${selected ? 'bulk-selected' : ''} ${fromOpenFolder ? 'folder-revealed-item' : ''}`}
       data-item-id={item.id || ''}
       data-id={item.id || ''}
       data-title={title}
       data-vt-original-title={title}
       data-price={price}
       data-vt-price={price}
-      data-vt-react-hover="true"
-      data-vt-hover-swap-bound="true"
+      data-vt-react-hover="false"
+      data-vt-hover-swap-bound="false"
       data-from-open-folder={fromOpenFolder ? 'true' : 'false'}
       data-owner-id={item.userId || item.userid || item.ownerId || item.owner_id || ''}
       data-owner-username={item.ownerUsername || item.owner_username || item.username || ''}
       style={{ '--mosaic-delay': `${Math.min(revealTick * 44, 720)}ms`, '--source-folder-color': safeCssColor(folderColor) }}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      onFocus={() => setHovered(true)}
-      onBlur={() => setHovered(false)}
       onClick={openItem}
       onDoubleClick={doubleClick}
     >
@@ -297,7 +290,7 @@ function ItemTile({ item, readOnly = false, selectable = false, selected = false
       <div className="inventory-mosaic-image-frame">
         {image ? <img src={image} alt={title} draggable="false" /> : <div className="inventory-mosaic-placeholder">?</div>}
       </div>
-      <span className="item-title inventory-mosaic-title">{shownTitle}</span>
+      <span className="item-title inventory-mosaic-title">{title}</span>
     </article>
   );
 }
