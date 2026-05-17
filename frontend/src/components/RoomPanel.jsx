@@ -108,6 +108,17 @@ export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
         ))}
       </div>
 
+      <div className="vt-room-offer-board">
+        <article className="vt-room-offer-side">
+          <header><strong>Your Offer</strong><span>Draft</span></header>
+          <div className="vt-room-offer-empty">Add items from inventory or include IC.</div>
+        </article>
+        <article className="vt-room-offer-side">
+          <header><strong>Their Offer</strong><span>Waiting</span></header>
+          <div className="vt-room-offer-empty">Their items and IC will appear here.</div>
+        </article>
+      </div>
+
       <div className="vt-room-checklist">
         <span><strong>1</strong><em>Add items or IC to the offer.</em></span>
         <span><strong>2</strong><em>Both players review and accept.</em></span>
