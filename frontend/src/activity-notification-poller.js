@@ -3,17 +3,23 @@ import { velkToast } from './velktrade-feature-foundation.js';
 
 const STATE_KEY = 'velktrade:activity-notification-state:v2';
 const FEED_KEY = 'velktrade:activity-center-feed:v1';
+const READ_KEY = 'velktrade:activity-center-read:v1';
 const WATCHLIST_KEYS = ['velktrade:bazaar-watchlist:v1', 'velktrade:watchlist:v1', 'velktrade:watchlists:v1'];
 const POLL_MS = 25000;
 const MAX_SEEN = 300;
 const MAX_FEED = 160;
+const MAX_READ = 600;
 
 function readJson(key, fallback) { try { return JSON.parse(window.localStorage.getItem(key) || ''); } catch { return fallback; } }
 function writeJson(key, value) { try { window.localStorage.setItem(key, JSON.stringify(value)); } catch {} }
 function readState() { const parsed = readJson(STATE_KEY, {}); return { initialized: Boolean(parsed.initialized), seen: Array.isArray(parsed.seen) ? parsed.seen.slice(0, MAX_SEEN) : [] }; }
 function writeState(state) { writeJson(STATE_KEY, { initialized: Boolean(state.initialized), seen: state.seen.slice(0, MAX_SEEN) }); }
+function readReadIds() { const value = readJson(READ_KEY, []); return new Set((Array.isArray(value) ? value : []).map(String)); }
+function writeReadIds(ids) { writeJson(READ_KEY, [...ids].slice(0, MAX_READ)); window.dispatchEvent(new CustomEvent('velktrade:activity-center-read-updated', { detail: { ids: [...ids].slice(0, MAX_READ) } })); }
+function markActivityRead(id) { if (!id) return; const ids = readReadIds(); ids.add(String(id)); writeReadIds(ids); }
 function readFeed() { const feed = readJson(FEED_KEY, []); return Array.isArray(feed) ? feed.slice(0, MAX_FEED) : []; }
-function writeFeed(feed) { writeJson(FEED_KEY, feed.slice(0, MAX_FEED)); window.dispatchEvent(new CustomEvent('velktrade:activity-center-feed-updated', { detail: { notifications: feed.slice(0, MAX_FEED) } })); }
+function applyReadState(item, readIds = readReadIds()) { const id = String(item?.id || item?.key || ''); const read = Boolean(item?.read || item?.seen || item?.isRead || readIds.has(id)); return { ...item, read, seen: read, isRead: read }; }
+function writeFeed(feed) { const readIds = readReadIds(); const normalized = feed.slice(0, MAX_FEED).map(item => applyReadState(item, readIds)); writeJson(FEED_KEY, normalized); window.dispatchEvent(new CustomEvent('velktrade:activity-center-feed-updated', { detail: { notifications: normalized } })); }
 function stable(value) { if (value === undefined || value === null) return ''; if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') return String(value); try { return JSON.stringify(value); } catch { return ''; } }
 function txt(value, fallback = '') { const out = stable(value).replace(/^"|"$/g, '').trim(); return out || fallback; }
 function num(value, fallback = 0) { const parsed = Number(String(value ?? '').replace(/[^\d.]/g, '')); return Number.isFinite(parsed) ? parsed : fallback; }
@@ -71,10 +77,11 @@ async function collectActivities() {
 
 function mergeFeed(fresh, existing = readFeed()) {
   const map = new Map();
+  const readIds = readReadIds();
   for (const item of [...fresh, ...existing]) {
     const id = item.id || item.key;
     if (!id || map.has(id)) continue;
-    map.set(id, { ...item, id, read: Boolean(item.read || item.seen || item.isRead) });
+    map.set(id, applyReadState({ ...item, id }, readIds));
   }
   return [...map.values()].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)).slice(0, MAX_FEED);
 }
@@ -89,9 +96,11 @@ async function poll() {
   const unique = [];
   const keys = new Set();
   for (const item of activities) { const id = item.id || item.key; if (!id || keys.has(id)) continue; keys.add(id); unique.push({ ...item, id }); }
-  writeFeed(mergeFeed(unique));
+  const nextFeed = mergeFeed(unique);
+  writeFeed(nextFeed);
   if (!state.initialized) { writeState({ initialized: true, seen: unique.map(item => item.id).slice(0, MAX_SEEN) }); return; }
-  const fresh = unique.filter(item => !seen.has(item.id));
+  const readIds = readReadIds();
+  const fresh = unique.filter(item => !seen.has(item.id) && !readIds.has(String(item.id)));
   fresh.slice(0, 6).forEach(pushNotification);
   writeState({ initialized: true, seen: [...fresh.map(item => item.id), ...state.seen].slice(0, MAX_SEEN) });
 }
@@ -99,9 +108,11 @@ async function poll() {
 function installActivityNotifications() {
   if (typeof window === 'undefined' || window.__VELKTRADE_ACTIVITY_NOTIFICATIONS__) return;
   window.__VELKTRADE_ACTIVITY_NOTIFICATIONS__ = true;
+  window.velkTradeMarkActivityRead = markActivityRead;
   window.addEventListener('velktrade:auction-changed', () => window.setTimeout(poll, 900));
   window.addEventListener('velktrade:item-removed', () => window.setTimeout(poll, 900));
   window.addEventListener('velktrade:bazaar-watchlist-changed', () => window.setTimeout(poll, 500));
+  window.addEventListener('velktrade:activity-center-mark-read', event => { markActivityRead(event.detail?.id || event.detail); writeFeed(mergeFeed(readFeed())); });
   window.addEventListener('focus', () => window.setTimeout(poll, 1200));
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') window.setTimeout(poll, 1200); });
   window.setInterval(poll, POLL_MS);
