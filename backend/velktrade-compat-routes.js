@@ -33,6 +33,7 @@ function installVelkTradeCompatRoutes({ app, authMiddleware, pool, query, run, g
   function numberInput(value, fallback = 0) { const number = Number(String(value ?? '').replace(/[^\d.]/g, '')); return Number.isFinite(number) ? Math.floor(number) : fallback; }
   function optionalIncrement(value) { const number = numberInput(value, 0); return Number.isFinite(number) && number > 0 ? number : 0; }
   function isEndedStatus(status) { return ['ended', 'completed', 'no_winner', 'bought_out'].includes(String(status || '').toLowerCase()); }
+  function parsePriceAmount(value) { const number = Number(String(value ?? '').replace(/[^\d.]/g, '')); return Number.isFinite(number) && number > 0 ? Math.floor(number) : null; }
 
   async function loadCurrentUser(req) {
     const userId = currentUserId(req);
@@ -61,6 +62,8 @@ function installVelkTradeCompatRoutes({ app, authMiddleware, pool, query, run, g
   async function ensureColumns() {
     try { await q('ALTER TABLE users ADD COLUMN IF NOT EXISTS show_online BOOLEAN DEFAULT TRUE'); } catch {}
     try { await q('ALTER TABLE items ADD COLUMN IF NOT EXISTS trade_pending BOOLEAN DEFAULT FALSE'); } catch {}
+    try { await q('ALTER TABLE items ADD COLUMN IF NOT EXISTS show_bazaar BOOLEAN DEFAULT TRUE'); } catch {}
+    try { await q('ALTER TABLE items ADD COLUMN IF NOT EXISTS bazaar_listed_at TIMESTAMPTZ'); } catch {}
   }
 
   async function ensureAuctionTables() {
@@ -108,6 +111,110 @@ function installVelkTradeCompatRoutes({ app, authMiddleware, pool, query, run, g
   function ownsItem(req, item) { return String(currentUserId(req) || '') === String(itemOwnerId(item) || ''); }
   async function viewerCanManageAuction(req, auction) { return Boolean(await isAdmin(req) || String(currentUserId(req) || '') === String(auction?.seller_id || auction?.sellerId || '')); }
 
+  function normalizeBazaarListing(row, req) {
+    const priceAmount = parsePriceAmount(row.price);
+    return {
+      id: row.id,
+      title: row.title || 'Item',
+      image: row.image || '',
+      price: row.price || '',
+      priceAmount,
+      createdAt: row.listedAt || row.createdAt || row.created_at || row.createdat || new Date().toISOString(),
+      listedAt: row.listedAt || row.createdAt || row.created_at || row.createdat || new Date().toISOString(),
+      ownerId: row.ownerId || row.owner_id || row.userid || row.userId,
+      ownerUsername: row.ownerUsername || row.owner_username || row.username || '',
+      ownerVerified: Boolean(row.ownerVerified || row.owner_verified || row.is_verified),
+      interestCount: Number(row.interestCount || row.interest_count || 0) || 0,
+      viewerInterested: Boolean(Number(row.viewerInterested || row.viewer_interested || 0)),
+      isOwnItem: String(row.ownerId || row.owner_id || row.userid || row.userId || '') === String(currentUserId(req) || '')
+    };
+  }
+
+  async function listBazaar(req, res) {
+    try {
+      await ensureColumns();
+      const search = String(req.query.search || '').trim().toLowerCase();
+      const sort = String(req.query.sort || 'newest');
+      const verifiedFilter = String(req.query.verified || 'all');
+      const min = req.query.min !== undefined && req.query.min !== '' ? Number(req.query.min) : null;
+      const max = req.query.max !== undefined && req.query.max !== '' ? Number(req.query.max) : null;
+      const minInterest = req.query.minInterest !== undefined && req.query.minInterest !== '' ? Number(req.query.minInterest) : null;
+      const viewerIsAdmin = await isAdmin(req);
+      const viewerId = currentUserId(req) || 0;
+
+      const rows = await many(`
+        SELECT
+          i.id,
+          i.title,
+          i.image,
+          COALESCE(i.price, '') AS price,
+          COALESCE(i.bazaar_listed_at, i.createdAt, NOW()) AS "listedAt",
+          COALESCE(i.createdAt, NOW()) AS "createdAt",
+          i.userId AS "ownerId",
+          u.username AS "ownerUsername",
+          COALESCE(u.is_verified, FALSE) AS "ownerVerified",
+          COALESCE(COUNT(CASE WHEN interested_users.is_verified = TRUE THEN br.id END), 0)::int AS "interestCount",
+          COALESCE(MAX(CASE WHEN br.requester_id = $1 THEN 1 ELSE 0 END), 0)::int AS "viewerInterested"
+        FROM items i
+        JOIN users u ON u.id = i.userId
+        LEFT JOIN buy_requests br ON br.item_id = i.id
+        LEFT JOIN users AS interested_users ON interested_users.id = br.requester_id
+        WHERE COALESCE(u.show_bazaar_inventory, TRUE) = TRUE
+          AND COALESCE(i.show_bazaar, TRUE) = TRUE
+          AND COALESCE(i.trade_pending, FALSE) = FALSE
+          AND COALESCE(i.price, '') <> ''
+          AND (
+            COALESCE(u.last_seen_at, NOW()) >= NOW() - INTERVAL '7 days'
+            OR COALESCE(i.bazaar_listed_at, i.createdAt, NOW()) >= NOW() - INTERVAL '30 days'
+          )
+        GROUP BY i.id, i.title, i.image, i.price, i.bazaar_listed_at, i.createdAt, i.userId, u.username, u.is_verified
+        ORDER BY COALESCE(i.bazaar_listed_at, i.createdAt, NOW()) DESC, i.id DESC
+        LIMIT 500
+      `, [viewerId]);
+
+      let items = rows.map(row => normalizeBazaarListing(row, req)).filter(item => item.priceAmount !== null);
+
+      if (verifiedFilter === 'verified') items = items.filter(item => item.ownerVerified);
+      if (verifiedFilter === 'nonverified') items = items.filter(item => !item.ownerVerified);
+
+      if (search) {
+        items = items.filter(item => [item.title, item.price, String(item.priceAmount), viewerIsAdmin ? item.ownerUsername : ''].filter(Boolean).join(' ').toLowerCase().includes(search));
+      }
+      if (Number.isFinite(min)) items = items.filter(item => item.priceAmount >= min);
+      if (Number.isFinite(max)) items = items.filter(item => item.priceAmount <= max);
+      if (Number.isFinite(minInterest)) items = items.filter(item => item.interestCount >= minInterest);
+
+      if (sort === 'interest') items.sort((a, b) => b.interestCount - a.interestCount || new Date(b.listedAt) - new Date(a.listedAt));
+      else if (sort === 'highest') items.sort((a, b) => b.priceAmount - a.priceAmount || new Date(b.listedAt) - new Date(a.listedAt));
+      else if (sort === 'lowest') items.sort((a, b) => a.priceAmount - b.priceAmount || new Date(b.listedAt) - new Date(a.listedAt));
+      else items.sort((a, b) => new Date(b.listedAt) - new Date(a.listedAt) || Number(b.id) - Number(a.id));
+
+      res.json({
+        ok: true,
+        items: items.map(item => {
+          const publicItem = {
+            id: item.id,
+            title: item.title,
+            image: item.image,
+            price: item.price,
+            priceAmount: item.priceAmount,
+            createdAt: item.listedAt,
+            listedAt: item.listedAt,
+            interestCount: item.interestCount,
+            viewerInterested: item.viewerInterested,
+            isOwnItem: item.isOwnItem,
+            ownerVerified: item.ownerVerified
+          };
+          if (viewerIsAdmin) publicItem.ownerUsername = item.ownerUsername;
+          return publicItem;
+        })
+      });
+    } catch (error) {
+      console.error('Compat Bazaar listing failed:', error);
+      res.status(500).json({ error: error.message || 'Failed to load Bazaar listings' });
+    }
+  }
+
   function publicAuction(row, req) {
     const currentId = Number(currentUserId(req) || 0);
     const sellerId = Number(row.seller_id || row.sellerId || 0);
@@ -148,9 +255,9 @@ function installVelkTradeCompatRoutes({ app, authMiddleware, pool, query, run, g
     };
   }
 
-  async function online(req, res) { try { const userId = currentUserId(req); if (!userId) return res.status(401).json({ error: 'Not authenticated' }); const raw = req.body?.showOnline ?? req.body?.show_online ?? req.body?.online ?? req.body?.enabled; const showOnline = raw === true || raw === 'true' || raw === 1 || raw === '1'; await ensureColumns(); await q('UPDATE users SET show_online = $1 WHERE id = $2', [showOnline, userId]).catch(() => {}); res.json({ ok: true, showOnline, show_online: showOnline, online: showOnline }); } catch (error) { res.status(500).json({ error: error.message || 'Failed to update online visibility' }); } }
+  async function online(req, res) { try { const userId = currentUserId(req); if (!userId) return res.status(401).json({ error: 'Not authenticated' }); const raw = req.body?.showOnline ?? req.body?.show_online ?? req.body?.online ?? req.body?.enabled; const showOnline = raw === true || raw === 'true' || raw === 1 || raw === '1'; await ensureColumns(); await q('UPDATE users SET show_online = $1, last_seen_at = NOW() WHERE id = $2', [showOnline, userId]).catch(() => {}); res.json({ ok: true, showOnline, show_online: showOnline, online: showOnline }); } catch (error) { res.status(500).json({ error: error.message || 'Failed to update online visibility' }); } }
   async function resolve(req, res) { const item = await resolveItem(req); res.json({ id: item?.id || '', itemId: item?.id || '', item: item || null }); }
-  async function updatePrice(req, res) { try { const item = await resolveItem(req); if (!item?.id) return res.status(404).json({ error: 'Item not found' }); if (!ownsItem(req, item)) return res.status(403).json({ error: 'Only the item owner can edit price' }); await q('UPDATE items SET price = $1 WHERE id = $2', [req.body?.price || '', item.id]); res.json({ ok: true, itemId: item.id, price: req.body?.price || '' }); } catch (error) { res.status(500).json({ error: error.message || 'Failed to update price' }); } }
+  async function updatePrice(req, res) { try { const item = await resolveItem(req); if (!item?.id) return res.status(404).json({ error: 'Item not found' }); if (!ownsItem(req, item)) return res.status(403).json({ error: 'Only the item owner can edit price' }); await ensureColumns(); const price = req.body?.price || ''; const listedAtSql = String(price).trim() ? 'bazaar_listed_at = NOW(), show_bazaar = TRUE, trade_pending = FALSE,' : ''; await q(`UPDATE items SET ${listedAtSql} price = $1 WHERE id = $2`, [price, item.id]); await q('UPDATE users SET last_seen_at = NOW() WHERE id = $1', [itemOwnerId(item)]).catch(() => {}); res.json({ ok: true, itemId: item.id, price }); } catch (error) { res.status(500).json({ error: error.message || 'Failed to update price' }); } }
   async function addInterest(req, res) { try { const userId = currentUserId(req); if (!userId) return res.status(401).json({ error: 'Not authenticated' }); const item = await resolveItem(req); if (!item?.id) return res.status(404).json({ error: 'Item not found' }); if (ownsItem(req, item)) return res.status(400).json({ error: 'Cannot mark interest in your own item' }); await q('INSERT INTO buy_requests (item_id, requester_id, owner_id, created_at) VALUES ($1, $2, $3, NOW()) ON CONFLICT DO NOTHING', [item.id, userId, itemOwnerId(item)]).catch(() => {}); res.json({ ok: true, itemId: item.id, interested: true }); } catch (error) { res.status(500).json({ error: error.message || 'Failed to add interest' }); } }
   async function removeInterest(req, res) { try { const userId = currentUserId(req); const item = await resolveItem(req); if (item?.id && userId) await q('DELETE FROM buy_requests WHERE item_id = $1 AND requester_id = $2', [item.id, userId]).catch(() => {}); res.json({ ok: true, itemId: item?.id || '', interested: false }); } catch (error) { res.status(500).json({ error: error.message || 'Failed to remove interest' }); } }
   async function getInterest(req, res) { try { const item = await resolveItem(req); if (!item?.id) return res.json({ users: [] }); if (!(await isAdmin(req)) && !ownsItem(req, item)) return res.status(403).json({ error: 'Not allowed' }); const rows = await many('SELECT u.id, u.username, u.is_verified FROM buy_requests br JOIN users u ON u.id = br.requester_id WHERE br.item_id = $1', [item.id]).catch(() => []); res.json({ users: rows }); } catch { res.json({ users: [] }); } }
@@ -263,6 +370,7 @@ function installVelkTradeCompatRoutes({ app, authMiddleware, pool, query, run, g
     res.json({ ok: true, stopped: true });
   }
 
+  app.get('/api/bazaar', auth, listBazaar);
   for (const method of ['put', 'post', 'patch']) { app[method]('/api/me/online', auth, online); app[method]('/api/profile/online', auth, online); app[method]('/api/users/me/online', auth, online); app[method]('/api/inventory/online', auth, online); }
   app.post('/api/items/resolve', auth, resolve);
   app.put('/api/items/:itemId/price', auth, updatePrice); app.patch('/api/items/:itemId/price', auth, updatePrice); app.post('/api/items/:itemId/price', auth, updatePrice);
