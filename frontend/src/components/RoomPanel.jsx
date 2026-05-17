@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 function roomUrl(roomId) {
   if (!roomId) return '';
@@ -35,6 +35,10 @@ function formatIc(value) {
   return number > 0 ? `${Math.round(number).toLocaleString()} IC` : '0 IC';
 }
 
+function draftKey(roomId) {
+  return `velktrade:room-draft:${roomId || 'new'}`;
+}
+
 export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
   const [joinId, setJoinId] = useState('');
   const [copied, setCopied] = useState(false);
@@ -52,6 +56,23 @@ export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
   const visibleActivity = [...activity, ...localActivity];
   const draftIcValue = parseIc(draftIc);
   const tradeState = confirmed ? 'Confirmed in-game' : accepted ? 'Accepted locally' : offerLocked ? 'Locked for review' : draftIcValue > 0 || offerItems.length > 0 ? 'Draft with offer' : 'Empty draft';
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(draftKey(activeRoomId)) || '{}');
+      if (typeof saved.draftIc === 'string') setDraftIc(saved.draftIc);
+      if (Array.isArray(saved.offerItems)) setOfferItems(saved.offerItems);
+      if (typeof saved.offerLocked === 'boolean') setOfferLocked(saved.offerLocked);
+      if (typeof saved.accepted === 'boolean') setAccepted(saved.accepted);
+      if (typeof saved.confirmed === 'boolean') setConfirmed(saved.confirmed);
+    } catch {}
+  }, [activeRoomId]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(draftKey(activeRoomId), JSON.stringify({ draftIc, offerItems, offerLocked, accepted, confirmed }));
+    } catch {}
+  }, [activeRoomId, draftIc, offerItems, offerLocked, accepted, confirmed]);
 
   function addLocalActivity(message) {
     setLocalActivity(items => [...items.slice(-5), { id: `${Date.now()}-${items.length}`, message }]);
@@ -108,6 +129,7 @@ export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
     setOfferLocked(false);
     setAccepted(false);
     setConfirmed(false);
+    try { window.localStorage.removeItem(draftKey(activeRoomId)); } catch {}
     addLocalActivity('Draft reset locally.');
   }
 
