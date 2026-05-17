@@ -454,7 +454,8 @@ button:hover:not(:disabled),
 }
 
 .vt-room-status-grid span,
-.vt-room-share-box {
+.vt-room-share-box,
+.vt-room-checklist span {
   border: 1px solid rgba(151, 126, 255, 0.2);
   background: rgba(255, 255, 255, 0.035);
   border-radius: var(--vt-radius-md);
@@ -492,6 +493,35 @@ button:hover:not(:disabled),
   margin-top: 6px;
   color: var(--vt-accent-2);
   word-break: break-all;
+}
+
+.vt-room-checklist {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.vt-room-checklist span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.vt-room-checklist strong {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  border-radius: 999px;
+  color: #06120d;
+  background: linear-gradient(135deg, var(--vt-accent-2), var(--vt-accent));
+}
+
+.vt-room-checklist em {
+  color: var(--vt-muted);
+  font-style: normal;
+  font-weight: 700;
 }
 
 .vt-room-actions,
@@ -534,7 +564,8 @@ button:hover:not(:disabled),
 
   .dashboard-kpi-grid,
   .vt-listing-strip,
-  .vt-room-status-grid {
+  .vt-room-status-grid,
+  .vt-room-checklist {
     grid-template-columns: 1fr;
   }
 
