@@ -34,7 +34,8 @@ async function initDb() {
     CREATE TABLE IF NOT EXISTS users (
       id SERIAL PRIMARY KEY,
       username TEXT UNIQUE NOT NULL,
-      password TEXT NOT NULL
+      password TEXT NOT NULL,
+      show_bazaar_inventory BOOLEAN DEFAULT TRUE
     )
   `);
 
@@ -71,6 +72,17 @@ async function initDb() {
 
   await pool.query(`
     ALTER TABLE users
+    ALTER COLUMN show_bazaar_inventory SET DEFAULT TRUE
+  `);
+
+  await pool.query(`
+    UPDATE users
+    SET show_bazaar_inventory = TRUE
+    WHERE show_bazaar_inventory IS NULL
+  `);
+
+  await pool.query(`
+    ALTER TABLE users
     ADD COLUMN IF NOT EXISTS show_online BOOLEAN DEFAULT TRUE
   `);
 
@@ -90,6 +102,11 @@ async function initDb() {
   await pool.query(`
     ALTER TABLE items
     ADD COLUMN IF NOT EXISTS show_bazaar BOOLEAN DEFAULT TRUE
+  `);
+
+  await pool.query(`
+    ALTER TABLE items
+    ADD COLUMN IF NOT EXISTS bazaar_listed_at TIMESTAMPTZ
   `);
 
   await pool.query(`
