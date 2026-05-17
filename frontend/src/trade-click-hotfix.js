@@ -15,16 +15,18 @@ function itemId(card) {
   return text(card?.dataset?.itemId) || text(card?.dataset?.id);
 }
 
+function liveTradeActive() {
+  return Boolean(document.querySelector('.trade-board,.vt-live-trade-board,.room-info-card'));
+}
+
 function closestTradeInventoryPanel(card) {
   let node = card;
   while (node && node !== document.body) {
-    // The rewritten offline trade panel handles its own click/double-click/drag logic.
-    // Do not synthesize clicks there or it can invert add/remove behavior.
     if (node.classList?.contains('trade-offer-panel')) return null;
 
     const heading = text(node.querySelector?.('h2,h3,strong')?.textContent).toLowerCase();
     const className = text(node.className).toLowerCase();
-    const isLiveTradePage = Boolean(document.querySelector('.trade-board,.vt-live-trade-board,.room-info-card'));
+    const isLiveTradePage = liveTradeActive();
     const isTradeSurface = isLiveTradePage || className.includes('trade') || className.includes('offer') || /offline trade|counter offer|your inventory|other player inventory/.test(heading);
     const isInventoryPanel = /your inventory|other player inventory|inventory/.test(heading) || className.includes('inventory-card-section');
     const isOfferPanel = /your offer|requested items|selected|offer-drop|request-drop/.test(heading) || node.id === 'offer-drop' || node.id === 'request-drop' || node.id === 'my-offer-drop';
@@ -39,6 +41,16 @@ function isTradeInventoryCard(card) {
   if (card.classList.contains('inventory-folder-card') || card.classList.contains('vt-folder-card')) return false;
   if (!itemId(card)) return false;
   return Boolean(closestTradeInventoryPanel(card));
+}
+
+function markLiveTradeInventoryCards() {
+  if (!liveTradeActive()) return;
+  document.querySelectorAll('.inventory-card-section .vt-unified-item-card,.inventory-card-section .item-card').forEach(card => {
+    if (!isTradeInventoryCard(card)) return;
+    card.dataset.noItemPopup = 'true';
+    card.dataset.vtTradeAddCard = 'true';
+    card.setAttribute('aria-label', `${itemTitle(card)} — click to add to trade`);
+  });
 }
 
 function addItemByDoubleClick(card) {
@@ -80,12 +92,26 @@ function offerDropFromPoint(event) {
   return heading.includes('your offer') ? drop : null;
 }
 
+function blockTradeCardPopout(event) {
+  const card = event.target?.closest?.('.vt-unified-item-card,.item-card');
+  if (!isTradeInventoryCard(card)) return null;
+  if (event.target?.closest?.('button,input,textarea,select,a,.bulk-select-pill')) return null;
+  card.dataset.noItemPopup = 'true';
+  card.dataset.vtTradeAddCard = 'true';
+  event.stopPropagation();
+  event.stopImmediatePropagation?.();
+  return card;
+}
+
 function installTradeClickHotfix() {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
   if (window.__VELKTRADE_TRADE_CLICK_HOTFIX__) return;
   window.__VELKTRADE_TRADE_CLICK_HOTFIX__ = true;
 
   let dragState = null;
+  const observer = new MutationObserver(markLiveTradeInventoryCards);
+  observer.observe(document.documentElement, { childList: true, subtree: true });
+  window.setInterval(markLiveTradeInventoryCards, 1200);
 
   document.addEventListener('click', event => {
     if (event.__velktradeSyntheticTradeClick) return;
@@ -103,9 +129,8 @@ function installTradeClickHotfix() {
 
   document.addEventListener('pointerdown', event => {
     if (event.button !== undefined && event.button !== 0) return;
-    const card = event.target?.closest?.('.vt-unified-item-card,.item-card');
-    if (!isTradeInventoryCard(card)) return;
-    if (event.target?.closest?.('button,input,textarea,select,a')) return;
+    const card = blockTradeCardPopout(event);
+    if (!card) return;
 
     dragState = {
       card,
@@ -114,6 +139,18 @@ function installTradeClickHotfix() {
       moved: false,
       ghost: null
     };
+  }, true);
+
+  document.addEventListener('mousedown', event => {
+    blockTradeCardPopout(event);
+  }, true);
+
+  document.addEventListener('contextmenu', event => {
+    const card = event.target?.closest?.('.vt-unified-item-card,.item-card');
+    if (!isTradeInventoryCard(card)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.stopImmediatePropagation?.();
   }, true);
 
   document.addEventListener('pointermove', event => {
