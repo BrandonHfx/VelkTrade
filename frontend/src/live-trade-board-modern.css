@@ -1,3 +1,5 @@
+@import './live-trade-room-layout.css';
+
 .trade-board.vt-live-trade-board {
   display: grid;
   gap: 16px;
