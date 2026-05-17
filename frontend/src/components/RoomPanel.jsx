@@ -29,6 +29,7 @@ export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
   const [joinId, setJoinId] = useState('');
   const [copied, setCopied] = useState(false);
   const [summaryCopied, setSummaryCopied] = useState(false);
+  const [draftIc, setDraftIc] = useState('');
   const activeRoomId = room?.roomId || room?.id || '';
   const activeRoomUrl = useMemo(() => roomUrl(activeRoomId), [activeRoomId]);
   const participants = Array.isArray(room?.players) ? room.players : Array.isArray(room?.users) ? room.users : [];
@@ -111,10 +112,12 @@ export default function RoomPanel({ room, onCreateRoom, onJoinRoom }) {
       <div className="vt-room-offer-board">
         <article className="vt-room-offer-side">
           <header><strong>Your Offer</strong><span>Draft</span></header>
+          <label className="vt-room-ic-input"><span>IC Amount</span><input value={draftIc} onChange={event => setDraftIc(event.target.value)} placeholder="0 IC" inputMode="numeric" /></label>
           <div className="vt-room-offer-empty">Add items from inventory or include IC.</div>
         </article>
         <article className="vt-room-offer-side">
           <header><strong>Their Offer</strong><span>Waiting</span></header>
+          <div className="vt-room-ic-preview"><span>IC Amount</span><strong>Pending</strong></div>
           <div className="vt-room-offer-empty">Their items and IC will appear here.</div>
         </article>
       </div>
