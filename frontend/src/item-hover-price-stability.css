@@ -1,7 +1,8 @@
 /*
-  Prevent item cards from flickering when the pointer crosses title/price text.
-  The card/image remains the hover target while text/price remain visible but do not
-  create their own hover boundary or trigger layout shifts.
+  Stable item hover price display.
+  React used to swap the title text itself to the price on hover, which changed the
+  text width and caused mouse enter/leave flicker. The JS guard blocks that swap;
+  this CSS renders the price as an overlay without changing layout.
 */
 
 .item-card,
@@ -14,108 +15,92 @@
   contain: layout paint;
 }
 
-.item-card span,
-.item-card small,
-.item-card strong,
-.item-card em,
-.item-card .item-price,
-.item-card .item-title,
-.item-card .item-name,
-.item-card .item-meta,
-.item-card .item-footer,
-.mini-trade-item span,
-.mini-trade-item small,
-.mini-trade-item strong,
-.mini-trade-item em,
-.mini-trade-item .item-price,
-.bazaar-item-card span,
-.bazaar-item-card small,
-.bazaar-item-card strong,
-.bazaar-item-card em,
-.bazaar-item-card .item-price,
-.inventory-item-card span,
-.inventory-item-card small,
-.inventory-item-card strong,
-.inventory-item-card em,
-.inventory-item-card .item-price,
-.unified-item-card span,
-.unified-item-card small,
-.unified-item-card strong,
-.unified-item-card em,
-.unified-item-card .item-price,
-.folder-item-card span,
-.folder-item-card small,
-.folder-item-card strong,
-.folder-item-card em,
-.folder-item-card .item-price {
+.item-card[data-price],
+.inventory-mosaic-item[data-price],
+.vt-unified-item-card[data-price] {
+  position: relative !important;
+}
+
+.item-card[data-price] span,
+.item-card[data-price] small,
+.item-card[data-price] strong,
+.item-card[data-price] em,
+.item-card[data-price] .item-title,
+.item-card[data-price] .item-name,
+.item-card[data-price] .item-meta,
+.item-card[data-price] .item-footer,
+.inventory-mosaic-item[data-price] span,
+.inventory-mosaic-item[data-price] small,
+.inventory-mosaic-item[data-price] strong,
+.inventory-mosaic-item[data-price] em,
+.vt-unified-item-card[data-price] span,
+.vt-unified-item-card[data-price] small,
+.vt-unified-item-card[data-price] strong,
+.vt-unified-item-card[data-price] em {
+  pointer-events: none !important;
+  transform: none !important;
+  transition: color .12s ease, opacity .12s ease !important;
+}
+
+.item-card[data-price] img,
+.inventory-mosaic-item[data-price] img,
+.vt-unified-item-card[data-price] img {
   pointer-events: none !important;
 }
 
-.item-card .item-price,
-.item-card [data-item-price],
-.item-card .price-pill,
-.item-card .price-badge,
-.item-card .bazaar-price,
-.mini-trade-item .item-price,
-.bazaar-item-card .item-price,
-.inventory-item-card .item-price,
-.unified-item-card .item-price,
-.folder-item-card .item-price {
-  display: inline-flex !important;
+.item-card[data-price]::after,
+.inventory-mosaic-item[data-price]::after,
+.vt-unified-item-card[data-price]::after {
+  content: attr(data-price);
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 9px;
+  z-index: 6;
+  min-height: 24px;
+  display: flex;
   align-items: center;
-  width: fit-content;
-  min-height: 20px;
-  opacity: 1 !important;
-  visibility: visible !important;
-  transform: none !important;
-  transition: none !important;
+  justify-content: center;
+  border-radius: 999px;
+  color: #ffd166;
+  font-weight: 950;
+  font-size: .92rem;
+  line-height: 1;
+  text-align: center;
+  text-shadow: 0 2px 8px rgba(0,0,0,.85);
+  background: rgba(5, 6, 12, .72);
+  border: 1px solid rgba(255, 209, 102, .24);
+  box-shadow: 0 8px 22px rgba(0,0,0,.28), 0 0 14px rgba(255,209,102,.14);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(4px);
+  transition: opacity .12s ease, transform .12s ease, visibility .12s ease;
+  pointer-events: none;
 }
 
-.item-card:hover span,
-.item-card:hover small,
-.item-card:hover strong,
-.item-card:hover em,
-.item-card:hover .item-price,
-.item-card:hover .item-title,
-.item-card:hover .item-name,
-.mini-trade-item:hover span,
-.mini-trade-item:hover small,
-.mini-trade-item:hover strong,
-.mini-trade-item:hover em,
-.bazaar-item-card:hover span,
-.bazaar-item-card:hover small,
-.bazaar-item-card:hover strong,
-.bazaar-item-card:hover em,
-.inventory-item-card:hover span,
-.inventory-item-card:hover small,
-.inventory-item-card:hover strong,
-.inventory-item-card:hover em,
-.unified-item-card:hover span,
-.unified-item-card:hover small,
-.unified-item-card:hover strong,
-.unified-item-card:hover em,
-.folder-item-card:hover span,
-.folder-item-card:hover small,
-.folder-item-card:hover strong,
-.folder-item-card:hover em {
-  transform: none !important;
-  transition: none !important;
+.item-card[data-price]:hover::after,
+.item-card[data-price].vt-css-price-hover::after,
+.inventory-mosaic-item[data-price]:hover::after,
+.inventory-mosaic-item[data-price].vt-css-price-hover::after,
+.vt-unified-item-card[data-price]:hover::after,
+.vt-unified-item-card[data-price].vt-css-price-hover::after {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
 }
 
-.item-card:hover,
-.mini-trade-item:hover,
-.bazaar-item-card:hover,
-.inventory-item-card:hover,
-.unified-item-card:hover,
-.folder-item-card:hover {
-  will-change: transform;
+.item-card[data-price]:hover .inventory-mosaic-title,
+.item-card[data-price].vt-css-price-hover .inventory-mosaic-title,
+.inventory-mosaic-item[data-price]:hover .inventory-mosaic-title,
+.inventory-mosaic-item[data-price].vt-css-price-hover .inventory-mosaic-title,
+.vt-unified-item-card[data-price]:hover .inventory-mosaic-title,
+.vt-unified-item-card[data-price].vt-css-price-hover .inventory-mosaic-title {
+  opacity: 0;
 }
 
-.item-card img,
-.mini-trade-item img,
-.bazaar-item-card img,
-.inventory-item-card img,
-.unified-item-card img,
-.folder-item-card img {
-  pointer-events: none !important;
+.item-card[data-price]:not(:hover):not(.vt-css-price-hover)::after,
+.inventory-mosaic-item[data-price]:not(:hover):not(.vt-css-price-hover)::after,
+.vt-unified-item-card[data-price]:not(:hover):not(.vt-css-price-hover)::after {
+  opacity: 0;
+  visibility: hidden;
 }
