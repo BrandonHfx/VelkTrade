@@ -24,6 +24,17 @@ function normalizeIcInput(value) {
   return `${raw} IC`;
 }
 
+function offerCount(items, icAmount) {
+  return (items?.length || 0) + (icAmount ? 1 : 0);
+}
+
+function tradeFlowLabel(myAccepted, theirAccepted, myConfirmed, theirConfirmed) {
+  if (myConfirmed && theirConfirmed) return 'Both confirmed';
+  if (myAccepted && theirAccepted) return 'Both accepted';
+  if (myAccepted || theirAccepted) return 'One accepted';
+  return 'Editing';
+}
+
 function OfferedItem({ item, onDoubleClick }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: `offer-item-${item.id}`,
@@ -105,7 +116,7 @@ function OfferZone({ id, title, items, icAmount, accepted, confirmed, isMine, on
   });
 
   return (
-    <section className="card">
+    <section className="card vt-live-offer-zone">
       <div className="panel-title-row">
         <h2>{title}</h2>
         <span className={`status-pill ${confirmed ? 'status-completed' : accepted ? 'status-accepted' : 'status-pending'}`}>
@@ -166,6 +177,9 @@ export default function TradeBoard({
   onRemoveIc
 }) {
   const [showIcInput, setShowIcInput] = useState(false);
+  const myOfferCount = offerCount(myOfferItems, myIcOffer);
+  const theirOfferCount = offerCount(theirOfferItems, theirIcOffer);
+  const flowLabel = tradeFlowLabel(myAccepted, theirAccepted, myConfirmed, theirConfirmed);
 
   function submitIc(amount) {
     onOfferIc(amount);
@@ -173,11 +187,17 @@ export default function TradeBoard({
   }
 
   return (
-    <section className="trade-board">
+    <section className="trade-board vt-live-trade-board">
       <div className="trade-actions card">
         <div>
-          <h2>Trade</h2>
-          <p className="muted">Drag items into your offer, double-click to remove them, or add IC.</p>
+          <p className="dashboard-kicker">Synced Trade Room</p>
+          <h2>Live Trade</h2>
+          <p className="muted">Drag items into your offer, double-click to remove them, or add IC. This board is synced through the room system.</p>
+          <div className="vt-live-trade-chip-row">
+            <span>{flowLabel}</span>
+            <span>{myOfferCount} your side</span>
+            <span>{theirOfferCount} their side</span>
+          </div>
         </div>
 
         <div className="inline-controls">
@@ -187,6 +207,13 @@ export default function TradeBoard({
           <button onClick={onAccept} disabled={!canAccept || myAccepted}>Accept</button>
           <button onClick={onConfirm} disabled={!canConfirm || myConfirmed}>Confirm</button>
         </div>
+      </div>
+
+      <div className="vt-live-trade-summary-grid">
+        <span><strong>{myOfferCount}</strong><em>Your offer entries</em></span>
+        <span><strong>{theirOfferCount}</strong><em>Their offer entries</em></span>
+        <span><strong>{myAccepted ? 'Accepted' : 'Editing'}</strong><em>Your status</em></span>
+        <span><strong>{flowLabel}</strong><em>Room flow</em></span>
       </div>
 
       {showIcInput && (
