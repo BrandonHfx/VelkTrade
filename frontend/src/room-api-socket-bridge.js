@@ -4,10 +4,7 @@ import { API_URL } from './api';
 const ROOM_API_RE = /\/api\/rooms(?:\/([^/]+)(?:\/(join|leave|invite))?)?$/;
 
 function jsonResponse(payload, status = 200) {
-  return new Response(JSON.stringify(payload), {
-    status,
-    headers: { 'Content-Type': 'application/json' }
-  });
+  return new Response(JSON.stringify(payload), { status, headers: { 'Content-Type': 'application/json' } });
 }
 
 function parseBody(init = {}) {
@@ -66,26 +63,14 @@ function installRoomApiSocketBridge() {
     const body = parseBody(init);
 
     try {
-      if (!roomId && method === 'POST') {
-        const payload = await socketRequest(socket => socket.emit('room:create'));
-        return jsonResponse(payload);
-      }
-      if (roomId && (method === 'GET' || action === 'join')) {
-        const payload = await socketRequest(socket => socket.emit('room:join', { roomId }));
-        return jsonResponse(payload);
-      }
+      if (!roomId && method === 'POST') return jsonResponse(await socketRequest(socket => socket.emit('room:create')));
+      if (roomId && (method === 'GET' || action === 'join')) return jsonResponse(await socketRequest(socket => socket.emit('room:join', { roomId })));
       if (roomId && action === 'leave') {
-        const payload = await socketRequest(socket => {
-          socket.emit('room:leave', { roomId });
-          window.setTimeout(() => socket.emit('presence:set-status', 'online'), 100);
-        }, 2500).catch(() => ({ ok: true, room: null }));
+        const payload = await socketRequest(socket => socket.emit('room:leave', { roomId }), 2500).catch(() => ({ ok: true, room: null }));
         return jsonResponse(payload);
       }
       if (roomId && action === 'invite') {
-        await socketRequest(socket => {
-          socket.emit('room:invite', { roomId, username: body.username || body.toUsername });
-          window.setTimeout(() => socket.emit('presence:set-status', 'trade'), 100);
-        }, 2500).catch(() => ({ ok: true }));
+        socketRequest(socket => socket.emit('room:invite', { roomId, username: body.username || body.toUsername }), 2500).catch(() => null);
         return jsonResponse({ ok: true, invite: { roomId, username: body.username || body.toUsername } });
       }
     } catch (error) {
@@ -96,4 +81,30 @@ function installRoomApiSocketBridge() {
   };
 }
 
+function installFolderEmbedDeepLinks() {
+  if (typeof window === 'undefined' || window.__VELKTRADE_FOLDER_EMBED_DEEPLINKS__) return;
+  window.__VELKTRADE_FOLDER_EMBED_DEEPLINKS__ = true;
+
+  const params = new URLSearchParams(window.location.search);
+  const folderId = String(params.get('folder') || params.get('folderId') || '').trim();
+  if (!folderId) return;
+
+  let attempts = 0;
+  const timer = window.setInterval(() => {
+    attempts += 1;
+    const folders = Array.from(document.querySelectorAll('[data-folder-id]'));
+    const folder = folders.find(node => String(node.getAttribute('data-folder-id')) === folderId);
+    if (!folder) {
+      if (attempts > 90) window.clearInterval(timer);
+      return;
+    }
+    window.clearInterval(timer);
+    const isOpen = folder.getAttribute('data-folder-open') === 'true' || folder.classList.contains('open') || folder.classList.contains('folder-is-open');
+    const button = folder.querySelector('.inventory-folder-cover, button[aria-expanded]');
+    if (!isOpen && button) button.click();
+    window.setTimeout(() => folder.scrollIntoView({ behavior: 'smooth', block: 'center' }), 250);
+  }, 250);
+}
+
 installRoomApiSocketBridge();
+installFolderEmbedDeepLinks();
