@@ -1,0 +1,92 @@
+function installPersistentFolderDeeplink() {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  if (window.__VELKTRADE_PERSISTENT_FOLDER_DEEPLINK__) return;
+  window.__VELKTRADE_PERSISTENT_FOLDER_DEEPLINK__ = true;
+
+  const params = new URLSearchParams(window.location.search);
+  const targetFolderId = String(params.get('folder') || params.get('folderId') || params.get('openFolder') || '').trim();
+  if (!targetFolderId) return;
+
+  let openedOnce = false;
+  let lastOpenAt = 0;
+  let stopTimer = null;
+
+  function folderSelector() {
+    if (window.CSS?.escape) return `[data-folder-id="${CSS.escape(targetFolderId)}"]`;
+    return `[data-folder-id="${targetFolderId.replace(/"/g, '\\"')}"]`;
+  }
+
+  function isFolderOpen(folder) {
+    return folder?.getAttribute('data-folder-open') === 'true' ||
+      folder?.classList?.contains('open') ||
+      folder?.classList?.contains('folder-is-open');
+  }
+
+  function findFolder() {
+    return document.querySelector(folderSelector());
+  }
+
+  function clickFolder(folder) {
+    const button = folder.querySelector('.inventory-folder-cover') ||
+      folder.querySelector('button[aria-expanded]') ||
+      folder.querySelector('button');
+    if (!button) return false;
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+    return true;
+  }
+
+  function scrollFolder(folder) {
+    window.setTimeout(() => {
+      const current = findFolder() || folder;
+      if (!current) return;
+      current.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+      current.classList.add('velktrade-folder-deeplink-highlight');
+      window.setTimeout(() => current.classList.remove('velktrade-folder-deeplink-highlight'), 3600);
+    }, 300);
+  }
+
+  function tryOpenFolder() {
+    const folder = findFolder();
+    if (!folder) return false;
+
+    const now = Date.now();
+    if (!isFolderOpen(folder) && now - lastOpenAt > 500) {
+      lastOpenAt = now;
+      clickFolder(folder);
+    }
+
+    if (!openedOnce || !isFolderOpen(folder)) {
+      openedOnce = true;
+      scrollFolder(folder);
+    }
+
+    if (isFolderOpen(folder)) {
+      window.dispatchEvent(new CustomEvent('velktrade:folder-deeplink-opened', { detail: { folderId: targetFolderId } }));
+      return true;
+    }
+
+    return false;
+  }
+
+  const interval = window.setInterval(tryOpenFolder, 350);
+  const observer = new MutationObserver(() => tryOpenFolder());
+  observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-folder-open', 'class'] });
+
+  window.addEventListener('velktrade:folders-changed', () => window.setTimeout(tryOpenFolder, 100));
+  window.addEventListener('velktrade:inventory-tools-refresh', () => window.setTimeout(tryOpenFolder, 100));
+
+  stopTimer = window.setTimeout(() => {
+    window.clearInterval(interval);
+    observer.disconnect();
+  }, 120000);
+
+  window.addEventListener('beforeunload', () => {
+    window.clearInterval(interval);
+    window.clearTimeout(stopTimer);
+    observer.disconnect();
+  }, { once: true });
+
+  tryOpenFolder();
+}
+
+installPersistentFolderDeeplink();
