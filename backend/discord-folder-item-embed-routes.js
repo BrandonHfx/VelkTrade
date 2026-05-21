@@ -34,6 +34,11 @@ function installDiscordFolderItemEmbedRoutes({ app, all, get }) {
     return `${Math.round(number).toLocaleString()} IC`;
   }
 
+  function isPreviewBot(req) {
+    const ua = String(req.get('user-agent') || '').toLowerCase();
+    return /discordbot|twitterbot|facebookexternalhit|slackbot|telegrambot|whatsapp|skypeuripreview|linkedinbot|embedly|quora link preview|pinterest|redditbot|applebot/.test(ua);
+  }
+
   async function safeGet(sql, params = []) {
     try { return await get(sql, params); } catch (error) { console.error('[discord-folder-item-embed] get failed:', error.message || error); return null; }
   }
@@ -45,6 +50,10 @@ function installDiscordFolderItemEmbedRoutes({ app, all, get }) {
   function itemTitle(row) { return compact(row?.title || row?.name || `Item #${row?.id || ''}`, 'Untitled item'); }
   function itemImage(row) { return compact(row?.image || row?.image_url || row?.img || row?.url || ''); }
   function itemPrice(row) { return compact(row?.price || row?.ic_price || row?.icPrice || ''); }
+
+  function frontendFolderUrl(owner, folderId) {
+    return `${FRONTEND_URL}/user/${encodeURIComponent(owner)}?folder=${encodeURIComponent(folderId)}`;
+  }
 
   function page({ title, description, image, url, kicker = 'VelkTrade Embed', stats = [], items = [], buttons = [] }) {
     const safeTitle = compact(title, 'VelkTrade');
@@ -66,20 +75,27 @@ function installDiscordFolderItemEmbedRoutes({ app, all, get }) {
     const owner = compact(row.ownerUsername || row.owner_username || row.username || 'Unknown owner');
     const image = itemImage(row);
     const url = `${FRONTEND_URL}/item/${encodeURIComponent(itemId)}`;
+    if (!isPreviewBot(req) && req.query.embed !== '1') return res.redirect(302, url);
     send(res, { kicker: 'Item Embed', title, description: `${title} on VelkTrade. Price: ${price}. Owner: ${row.ownerVerified || row.owner_verified ? '✓ ' : ''}${owner}.`, image, url, stats: [{ value: price, label: 'Price' }, { value: owner, label: 'Owner' }, { value: row.ownerVerified || row.owner_verified ? 'Verified' : 'Standard', label: 'Owner status' }], buttons: [{ label: 'Open Item', href: url }, { label: 'Open Owner Profile', href: `${FRONTEND_URL}/user/${encodeURIComponent(owner)}` }, { label: 'Open Bazaar', href: `${FRONTEND_URL}/bazaar` }] });
   });
 
   app.get('/discord/folder/:folderId', async (req, res) => {
     const folderId = Number(req.params.folderId || 0);
-    const folder = await safeGet(`SELECT f.*, u.username AS "ownerUsername", COALESCE(u.is_verified, FALSE) AS "ownerVerified" FROM item_folders f LEFT JOIN users u ON u.id = f.user_id WHERE f.id = ?`, [folderId]);
+    const folder = await safeGet(`SELECT f.*, u.username AS "ownerUsername", COALESCE(u.is_verified, FALSE) AS "ownerVerified" FROM item_folders f LEFT JOIN users u ON u.id = f.user_id WHERE f.id = ?`, [folderId]) || await safeGet(`SELECT f.* FROM item_folders f WHERE f.id = ?`, [folderId]);
     if (!folder) return res.status(404).send('Folder not found');
     const rows = await safeAll(`SELECT i.*, a.created_at AS "assignedAt" FROM item_folder_assignments a JOIN items i ON i.id = a.item_id WHERE a.folder_id = ? ORDER BY a.created_at DESC, i.id DESC LIMIT 12`, [folderId]);
+    let owner = compact(folder.ownerUsername || folder.owner_username || '');
+    if (!owner) {
+      const ownerRow = await safeGet(`SELECT u.username AS username FROM item_folder_assignments a LEFT JOIN users u ON u.id = a.user_id WHERE a.folder_id = ? AND u.username IS NOT NULL LIMIT 1`, [folderId]) || await safeGet(`SELECT u.username AS username FROM item_folders f LEFT JOIN users u ON u.id = f.user_id WHERE f.id = ? LIMIT 1`, [folderId]);
+      owner = compact(ownerRow?.username || 'Unknown owner');
+    }
+    const url = frontendFolderUrl(owner, folderId);
+    if (!isPreviewBot(req) && req.query.embed !== '1') return res.redirect(302, url);
+
     const items = rows.map(row => ({ title: itemTitle(row), image: itemImage(row), price: formatIc(itemPrice(row)), detail: `Item #${row.id}` }));
     const totalValue = rows.reduce((sum, row) => sum + parseIc(itemPrice(row)), 0);
     const firstImage = items.find(item => item.image)?.image || `${FRONTEND_URL}/profile.png`;
-    const owner = compact(folder.ownerUsername || folder.owner_username || 'Unknown owner');
     const folderName = compact(`${folder.icon || '📁'} ${folder.name || `Folder #${folderId}`}`);
-    const url = `${FRONTEND_URL}/user/${encodeURIComponent(owner)}?folder=${encodeURIComponent(folderId)}`;
     send(res, { kicker: 'Folder Embed', title: `${folderName} — ${owner}`, description: `${owner}'s VelkTrade folder with ${rows.length} sampled item${rows.length === 1 ? '' : 's'} and ${shortIc(totalValue)} listed value.`, image: firstImage, url, stats: [{ value: String(rows.length), label: 'Items sampled' }, { value: shortIc(totalValue), label: 'Listed value' }, { value: folder.ownerVerified || folder.owner_verified ? 'Verified' : 'Standard', label: 'Owner status' }], items, buttons: [{ label: 'Open Folder', href: url }, { label: 'Open Owner Profile', href: `${FRONTEND_URL}/user/${encodeURIComponent(owner)}` }, { label: 'Open Bazaar', href: `${FRONTEND_URL}/bazaar` }] });
   });
 }
