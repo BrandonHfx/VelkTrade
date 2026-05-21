@@ -14,6 +14,11 @@ function installPublicBazaarPreviewRoutes({ app, all }) {
   async function safeAll(sql, params = []) { try { const rows = await all(sql, params); return Array.isArray(rows) ? rows : []; } catch (error) { console.error('[public-preview] query failed:', error.message || error); return []; } }
   async function safeOne(sql, params = []) { const rows = await safeAll(sql, params); return rows[0] || null; }
 
+  function profileQueryUrl(owner, extra = {}) {
+    const params = new URLSearchParams({ user: owner, ...extra });
+    return `${FRONTEND_URL}/?${params.toString()}`;
+  }
+
   function normalizeItem(row = {}) {
     return {
       id: row.id,
@@ -86,7 +91,7 @@ function installPublicBazaarPreviewRoutes({ app, all }) {
     const items = rows.map(normalizeItem);
     const totalValue = items.reduce((sum, item) => sum + parseIc(item.price), 0);
     const folderName = compact(`${folder.icon || '📁'} ${folder.name || `Folder #${folderId}`}`);
-    const url = `${FRONTEND_URL}/user/${encodeURIComponent(owner)}?folder=${encodeURIComponent(folderId)}&from=discord-folder`;
+    const url = profileQueryUrl(owner, { folder: String(folderId), from: 'discord-folder' });
     return sendPreview(req, res, { title: `${folderName} — ${owner}`, description: `${owner}'s VelkTrade folder with ${items.length} sampled item${items.length === 1 ? '' : 's'} and ${shortIc(totalValue)} listed value.`, image: items.find(item => item.image)?.image || `${FRONTEND_URL}/profile.png`, url });
   });
 }
