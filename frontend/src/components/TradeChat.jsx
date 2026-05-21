@@ -1,10 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
-export default function TradeChat({ disabled, messages, currentUser, onSend }) {
+function asArray(value) {
+  return Array.isArray(value) ? value : [];
+}
+
+export default function TradeChat({ disabled, messages = [], currentUser, onSend = () => {} }) {
+  const safeMessages = useMemo(() => asArray(messages), [messages]);
   const [message, setMessage] = useState('');
   const bottomRef = useRef(null);
 
-  useEffect(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), [messages]);
+  useEffect(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), [safeMessages]);
 
   function submit(event) {
     event.preventDefault();
@@ -22,14 +27,17 @@ export default function TradeChat({ disabled, messages, currentUser, onSend }) {
       </div>
 
       <div className="chat-log">
-        {messages.length === 0 && <p className="muted">No messages yet.</p>}
-        {messages.map(item => (
-          <div className={item.userId === currentUser.id ? 'chat-message mine' : 'chat-message'} key={item.id}>
-            <strong>{item.username}</strong>
-            <p>{item.message}</p>
-            <small>{new Date(item.createdAt).toLocaleTimeString()}</small>
-          </div>
-        ))}
+        {safeMessages.length === 0 && <p className="muted">No messages yet.</p>}
+        {safeMessages.map((item, index) => {
+          const mine = Number(item?.userId) === Number(currentUser?.id);
+          return (
+            <div className={mine ? 'chat-message mine' : 'chat-message'} key={item?.id || `${item?.createdAt || 'msg'}-${index}`}>
+              <strong>{item?.username || 'Player'}</strong>
+              <p>{item?.message || ''}</p>
+              <small>{item?.createdAt ? new Date(item.createdAt).toLocaleTimeString() : ''}</small>
+            </div>
+          );
+        })}
         <div ref={bottomRef} />
       </div>
 
