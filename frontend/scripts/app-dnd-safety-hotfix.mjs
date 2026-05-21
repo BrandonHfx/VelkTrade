@@ -65,3 +65,4 @@ if (changed) {
 }
 
 await import('./app-room-guard-hotfix.mjs');
+await import('./inventory-folder-deeplink-hotfix.mjs');
