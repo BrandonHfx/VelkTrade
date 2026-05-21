@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "prebuild": "node scripts/write-build-version.mjs && node scripts/app-dnd-safety-hotfix.mjs",
+    "prebuild": "node scripts/write-build-version.mjs && node scripts/app-dnd-safety-hotfix.mjs && node scripts/app-modularization-hotfix.mjs",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
