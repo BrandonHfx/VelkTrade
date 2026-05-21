@@ -16,28 +16,21 @@ function addImport(importLine) {
   }
 }
 
-function removeFunction(name) {
-  const regex = new RegExp(`\\nfunction\\s+${name}\\s*\\([^)]*\\)\\s*{[\\s\\S]*?\\n}\\n`, 'm');
-  if (!regex.test(source)) return;
-  source = source.replace(regex, '\n');
-  changed = true;
+function removeImportLine(pattern, label) {
+  const next = source.replace(pattern, '');
+  if (next !== source) {
+    source = next;
+    changed = true;
+    console.log(`[app-modularization-hotfix] Removed ${label}.`);
+  }
 }
 
 addImport("import AppTopbar from './app/AppTopbar.jsx';");
 addImport("import TradeRoomView from './app/TradeRoomView.jsx';");
-addImport("import { normalizeIcInput } from './utils/format.js';");
-addImport("import { clearUserDeepLinkUrl, getAppHomeUrl, getInitialRouteFromUrl, makeRoomPath, makeUserProfilePath } from './utils/routes.js';");
-addImport("import { normalizeIds, parseDraggedItemId, userIsAdmin } from './utils/trade.js';");
 
-removeFunction('parseDraggedItemId');
-removeFunction('normalizeIds');
-removeFunction('normalizeIcInput');
-removeFunction('getInitialRouteFromUrl');
-removeFunction('getAppHomeUrl');
-removeFunction('clearUserDeepLinkUrl');
-removeFunction('makeRoomPath');
-removeFunction('makeUserProfilePath');
-removeFunction('userIsAdmin');
+removeImportLine(/^import\s+\{\s*normalizeIcInput\s*\}\s+from\s+['"]\.\/utils\/format\.js['"];\n/m, 'format utility import');
+removeImportLine(/^import\s+\{\s*clearUserDeepLinkUrl,\s*getAppHomeUrl,\s*getInitialRouteFromUrl,\s*makeRoomPath,\s*makeUserProfilePath\s*\}\s+from\s+['"]\.\/utils\/routes\.js['"];\n/m, 'routes utility import');
+removeImportLine(/^import\s+\{\s*normalizeIds,\s*parseDraggedItemId,\s*userIsAdmin\s*\}\s+from\s+['"]\.\/utils\/trade\.js['"];\n/m, 'trade utility import');
 
 const oldTopbarRegex = /<header className="topbar">[\s\S]*?<\/header>/m;
 const newTopbar = `<AppTopbar
