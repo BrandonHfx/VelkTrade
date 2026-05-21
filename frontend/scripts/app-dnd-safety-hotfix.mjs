@@ -63,3 +63,5 @@ if (changed) {
 } else {
   console.log('[app-dnd-safety-hotfix] No App.jsx changes needed.');
 }
+
+await import('./app-room-guard-hotfix.mjs');
