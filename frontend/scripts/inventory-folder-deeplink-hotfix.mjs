@@ -22,11 +22,48 @@ const newSetFolders = `const nextFolders = Array.isArray(data.folders) ? data.fo
             folderNode.classList.add('velktrade-folder-deeplink-highlight');
             window.setTimeout(() => folderNode.classList.remove('velktrade-folder-deeplink-highlight'), 3200);
           }
+          try {
+            const nextUrl = new URL(window.location.href);
+            nextUrl.searchParams.delete('folder');
+            nextUrl.searchParams.delete('folderId');
+            nextUrl.searchParams.delete('openFolder');
+            window.history.replaceState(window.history.state || {}, '', nextUrl.pathname + nextUrl.search + nextUrl.hash);
+          } catch {}
         }, 450);
       }`;
 
-if (source.includes(oldSetFolders) && !source.includes('requestedFolderId && nextFolders.some')) {
+const oldPatchedMarker = `requestedFolderId && nextFolders.some`;
+const oldPatchedBlock = /const nextFolders = Array\.isArray\(data\.folders\) \? data\.folders : \[\];[\s\S]*?\n\s*}\n\s*}\n\s*catch \{\n\s*setFolders\(\[\]\);\n\s*}/m;
+
+if (source.includes(oldSetFolders)) {
   source = source.replace(oldSetFolders, newSetFolders);
+  changed = true;
+} else if (source.includes(oldPatchedMarker) && !source.includes("nextUrl.searchParams.delete('folder')")) {
+  source = source.replace(
+    `window.setTimeout(() => {
+          const folderNode = document.querySelector('[data-folder-id="' + CSS.escape(requestedFolderId) + '"]');
+          if (folderNode) {
+            folderNode.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+            folderNode.classList.add('velktrade-folder-deeplink-highlight');
+            window.setTimeout(() => folderNode.classList.remove('velktrade-folder-deeplink-highlight'), 3200);
+          }
+        }, 450);`,
+    `window.setTimeout(() => {
+          const folderNode = document.querySelector('[data-folder-id="' + CSS.escape(requestedFolderId) + '"]');
+          if (folderNode) {
+            folderNode.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+            folderNode.classList.add('velktrade-folder-deeplink-highlight');
+            window.setTimeout(() => folderNode.classList.remove('velktrade-folder-deeplink-highlight'), 3200);
+          }
+          try {
+            const nextUrl = new URL(window.location.href);
+            nextUrl.searchParams.delete('folder');
+            nextUrl.searchParams.delete('folderId');
+            nextUrl.searchParams.delete('openFolder');
+            window.history.replaceState(window.history.state || {}, '', nextUrl.pathname + nextUrl.search + nextUrl.hash);
+          } catch {}
+        }, 450);`
+  );
   changed = true;
 }
 
