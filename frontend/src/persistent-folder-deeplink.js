@@ -10,6 +10,8 @@ function installPersistentFolderDeeplink() {
   let openedOnce = false;
   let lastOpenAt = 0;
   let stopTimer = null;
+  let interval = null;
+  let observer = null;
 
   function folderSelector() {
     if (window.CSS?.escape) return `[data-folder-id="${CSS.escape(targetFolderId)}"]`;
@@ -35,6 +37,25 @@ function installPersistentFolderDeeplink() {
     return true;
   }
 
+  function stripFolderQuery() {
+    try {
+      const next = new URL(window.location.href);
+      next.searchParams.delete('folder');
+      next.searchParams.delete('folderId');
+      next.searchParams.delete('openFolder');
+      window.history.replaceState(window.history.state || {}, '', `${next.pathname}${next.search}${next.hash}`);
+    } catch {}
+  }
+
+  function cleanup() {
+    if (interval) window.clearInterval(interval);
+    if (stopTimer) window.clearTimeout(stopTimer);
+    observer?.disconnect?.();
+    interval = null;
+    stopTimer = null;
+    observer = null;
+  }
+
   function scrollFolder(folder) {
     window.setTimeout(() => {
       const current = findFolder() || folder;
@@ -45,7 +66,18 @@ function installPersistentFolderDeeplink() {
     }, 300);
   }
 
+  function finish(folder) {
+    openedOnce = true;
+    scrollFolder(folder);
+    window.dispatchEvent(new CustomEvent('velktrade:folder-deeplink-opened', { detail: { folderId: targetFolderId } }));
+    window.setTimeout(() => {
+      stripFolderQuery();
+      cleanup();
+    }, 900);
+  }
+
   function tryOpenFolder() {
+    if (openedOnce) return true;
     const folder = findFolder();
     if (!folder) return false;
 
@@ -55,36 +87,24 @@ function installPersistentFolderDeeplink() {
       clickFolder(folder);
     }
 
-    if (!openedOnce || !isFolderOpen(folder)) {
-      openedOnce = true;
-      scrollFolder(folder);
-    }
-
     if (isFolderOpen(folder)) {
-      window.dispatchEvent(new CustomEvent('velktrade:folder-deeplink-opened', { detail: { folderId: targetFolderId } }));
+      finish(folder);
       return true;
     }
 
     return false;
   }
 
-  const interval = window.setInterval(tryOpenFolder, 350);
-  const observer = new MutationObserver(() => tryOpenFolder());
-  observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-folder-open', 'class'] });
+  interval = window.setInterval(tryOpenFolder, 350);
+  observer = new MutationObserver(() => tryOpenFolder());
+  observer.observe(document.documentElement, { childList: true, subtree: true });
 
   window.addEventListener('velktrade:folders-changed', () => window.setTimeout(tryOpenFolder, 100));
   window.addEventListener('velktrade:inventory-tools-refresh', () => window.setTimeout(tryOpenFolder, 100));
 
-  stopTimer = window.setTimeout(() => {
-    window.clearInterval(interval);
-    observer.disconnect();
-  }, 120000);
+  stopTimer = window.setTimeout(cleanup, 120000);
 
-  window.addEventListener('beforeunload', () => {
-    window.clearInterval(interval);
-    window.clearTimeout(stopTimer);
-    observer.disconnect();
-  }, { once: true });
+  window.addEventListener('beforeunload', cleanup, { once: true });
 
   tryOpenFolder();
 }
