@@ -56,9 +56,12 @@ function installItemFolderViewRoutes({ app, authMiddleware }) {
   app.get('/api/inventory/folders-with-items', auth, foldersWithItems);
   app.get('/api/item-folders/with-items', auth, foldersWithItems);
   app.get('/api/inventory/folders/with-items', auth, foldersWithItems);
-  app.get('/api/item-folders-with-items/:username', auth, foldersWithItems);
-  app.get('/api/inventory/:username/folders-with-items', auth, foldersWithItems);
-  app.get('/api/profile/:username/folders-with-items', auth, foldersWithItems);
+
+  // Public profile folder views. These are needed by share/embed links like
+  // /user/:username?folder=:folderId so the profile can render folders for visitors.
+  app.get('/api/item-folders-with-items/:username', foldersWithItems);
+  app.get('/api/inventory/:username/folders-with-items', foldersWithItems);
+  app.get('/api/profile/:username/folders-with-items', foldersWithItems);
 }
 
 module.exports = installItemFolderViewRoutes;
