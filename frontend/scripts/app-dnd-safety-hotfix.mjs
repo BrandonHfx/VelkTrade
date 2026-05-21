@@ -7,36 +7,59 @@ const appPath = path.resolve(__dirname, '../src/App.jsx');
 let source = fs.readFileSync(appPath, 'utf8');
 let changed = false;
 
-const unsafeCollision = `function tradeCollisionDetection(args) {\n  const pointerCollisions = pointerWithin(args);\n  if (pointerCollisions.length > 0) return pointerCollisions;\n  return rectIntersection(args);\n}`;
-
-const safeCollision = `function tradeCollisionDetection(args) {\n  const pointerCollisions = Array.isArray(pointerWithin(args)) ? pointerWithin(args) : [];\n  if (pointerCollisions.length > 0) return pointerCollisions;\n  return Array.isArray(rectIntersection(args)) ? rectIntersection(args) : [];\n}`;
-
-if (source.includes(unsafeCollision)) {
-  source = source.replace(unsafeCollision, safeCollision);
+function replaceRegex(regex, replacement, label) {
+  if (!regex.test(source)) return;
+  source = source.replace(regex, replacement);
   changed = true;
+  console.log(`[app-dnd-safety-hotfix] Patched ${label}.`);
 }
 
-const unsafeNormalizeIds = `function normalizeIds(ids) {\n  return Array.from(new Set((ids || []).map(Number))).filter(Number.isFinite);\n}`;
+replaceRegex(
+  /function\s+tradeCollisionDetection\s*\(args\)\s*{[\s\S]*?const\s+pointerCollisions\s*=\s*pointerWithin\(args\);[\s\S]*?if\s*\(pointerCollisions\.length\s*>\s*0\)\s*return\s+pointerCollisions;[\s\S]*?return\s+rectIntersection\(args\);[\s\S]*?}/,
+  `function tradeCollisionDetection(args) {
+  const pointerCollisions = Array.isArray(pointerWithin(args)) ? pointerWithin(args) : [];
+  if (pointerCollisions.length > 0) return pointerCollisions;
+  return Array.isArray(rectIntersection(args)) ? rectIntersection(args) : [];
+}`,
+  'tradeCollisionDetection'
+);
 
-const safeNormalizeIds = `function normalizeIds(ids) {\n  return Array.from(new Set((Array.isArray(ids) ? ids : []).map(Number))).filter(Number.isFinite);\n}`;
+replaceRegex(
+  /function\s+normalizeIds\s*\(ids\)\s*{\s*return\s+Array\.from\(new\s+Set\(\(ids\s*\|\|\s*\[\]\)\.map\(Number\)\)\)\.filter\(Number\.isFinite\);\s*}/,
+  `function normalizeIds(ids) {
+  return Array.from(new Set((Array.isArray(ids) ? ids : []).map(Number))).filter(Number.isFinite);
+}`,
+  'normalizeIds'
+);
 
-if (source.includes(unsafeNormalizeIds)) {
-  source = source.replace(unsafeNormalizeIds, safeNormalizeIds);
-  changed = true;
-}
+replaceRegex(
+  /function\s+otherPlayer\s*\(\)\s*{\s*if\s*\(!room\s*\|\|\s*!user\)\s*return\s+null;\s*return\s+room\.players\.find\(player\s*=>\s*Number\(player\.id\)\s*!==\s*Number\(user\.id\)\);\s*}/,
+  `function otherPlayer() {
+    if (!room || !user) return null;
+    return (Array.isArray(room.players) ? room.players : []).find(player => Number(player.id) !== Number(user.id)) || null;
+  }`,
+  'otherPlayer'
+);
 
-const unsafeOtherPlayer = `function otherPlayer() {\n    if (!room || !user) return null;\n    return room.players.find(player => Number(player.id) !== Number(user.id));\n  }`;
+replaceRegex(
+  /if\s*\(data\.room\?\.players\)\s*{\s*const\s+otherPlayer\s*=\s*data\.room\.players\.find\(player\s*=>\s*Number\(player\.id\)\s*!==\s*Number\(userRef\.current\?\.id\)\);/,
+  `if (Array.isArray(data.room?.players)) {
+      const otherPlayer = data.room.players.find(player => Number(player.id) !== Number(userRef.current?.id));`,
+  'loadRoom players guard'
+);
 
-const safeOtherPlayer = `function otherPlayer() {\n    if (!room || !user) return null;\n    return (Array.isArray(room.players) ? room.players : []).find(player => Number(player.id) !== Number(user.id)) || null;\n  }`;
-
-if (source.includes(unsafeOtherPlayer)) {
-  source = source.replace(unsafeOtherPlayer, safeOtherPlayer);
-  changed = true;
-}
+replaceRegex(
+  /function\s+ownOfferedIds\s*\(\)\s*{\s*if\s*\(!room\s*\|\|\s*!user\)\s*return\s+\[\];\s*return\s+normalizeIds\(room\.offers\?\.\[user\.id\]\s*\|\|\s*\[\]\);\s*}/,
+  `function ownOfferedIds() {
+    if (!room || !user) return [];
+    return normalizeIds(room.offers?.[user.id] || []);
+  }`,
+  'ownOfferedIds'
+);
 
 if (changed) {
   fs.writeFileSync(appPath, source);
-  console.log('[app-dnd-safety-hotfix] Patched App.jsx defensive trade helpers.');
+  console.log('[app-dnd-safety-hotfix] Wrote App.jsx safety patches.');
 } else {
   console.log('[app-dnd-safety-hotfix] No App.jsx changes needed.');
 }
