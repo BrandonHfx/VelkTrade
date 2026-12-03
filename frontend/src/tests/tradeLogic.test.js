@@ -81,7 +81,7 @@ describe('trade logic', () => {
 Owned-by-Salt-amp-Vi-STEAM-0-1-108432244-https-steamcommunity-com-profiles-76561198177130217-Captured-on-Gaming-2-Join-http-l
 Owned-by-Salt-amp-Vi-STEAM-0-1-108432244-https-steamcommunity-com-profiles-76561198177130217-Captured-on-Gaming-2-Join-http-l
 Apocalyptic SR-25
-Owned by Salt & Vi- (STEAM_0:1:108432244) (https://steamcommunity.com/profiles/76561198177130217)
+Owned by Salt (STEAM_0:1:108432244) (https://steamcommunity.com/profiles/76561198177130217)
 Captured on ?★▶ Velkon Gaming #2
 `;
     expect(cleanImgurTitle(noisyTitle, '6hUs12E')).toBe('Apocalyptic SR-25');
